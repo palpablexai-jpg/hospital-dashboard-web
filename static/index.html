@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hospital Command Centre</title>
+<style>
+:root{--bg:#070d1a;--card:#101a2e;--line:#1f2d49;--ink:#eef3ff;--mut:#8c9bbd;--blue:#3d8bfd;--cyan:#22d3ee;--field:#0b1426;--track:#0a1224;--card2:#13203a;--link:#22d3ee;
+ --glow1:#16305f;--glow2:#0b3a4a;--title1:#fff;--title2:#8fd8ff;--shadow:#0005;--btn1:#2563eb;--btn2:#0e7490;color-scheme:dark}
+:root[data-theme=light]{--bg:#fff;--card:#fff;--card2:#fff;--line:#dbe3ee;--ink:#101828;--mut:#4b5870;--blue:#1d5fd1;--cyan:#0e8fb0;--field:#f7f9fc;--track:#e9eef6;--link:#0b6a86;
+ --glow1:#fff;--glow2:#fff;--title1:#101828;--title2:#1d5fd1;--shadow:#1018281a;--btn1:#1d5fd1;--btn2:#0b6a86;color-scheme:light}
+:root[data-theme=teal]{--bg:#06231f;--card:#0c322d;--card2:#104039;--line:#1f564d;--ink:#effcf8;--mut:#a3cbc0;--blue:#2fbf9b;--cyan:#a7e8bd;--field:#082a25;--track:#071f1b;--link:#8ee6cc;
+ --glow1:#14584b;--glow2:#0e4a52;--title1:#fff;--title2:#9ff0d2;--shadow:#0005;--btn1:#0f766e;--btn2:#047857}
+*{box-sizing:border-box;margin:0}
+body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);min-height:100vh;
+ background:radial-gradient(900px 500px at 10% -10%,var(--glow1) 0,transparent 60%),radial-gradient(800px 500px at 100% 0,var(--glow2) 0,transparent 55%),var(--bg)}
+main{max-width:1200px;margin:auto;padding:28px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.02em;background:linear-gradient(90deg,var(--title1),var(--title2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:15px;font-weight:600;margin-bottom:14px}
+.mut{color:var(--mut);font-size:13px}
+select,input,button{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 14px;outline:none}
+select:focus-visible,input:focus-visible,button:focus-visible{border-color:var(--cyan)}
+button{cursor:pointer}
+.go{color:#fff;background:linear-gradient(90deg,var(--btn1),var(--btn2));border:0;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 40px var(--shadow);min-width:0;animation:up .5s both}
+@keyframes up{from{opacity:0;transform:translateY(12px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.ai{display:flex;flex-wrap:wrap;gap:14px 34px;margin:22px 0;padding:16px 20px;align-items:center}
+.ai b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 12px #34d399;margin-right:8px}
+.meter{height:8px;border-radius:9px;background:var(--track);overflow:hidden}
+.meter i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width .8s}
+.grid{display:grid;gap:16px;margin-bottom:16px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.kpis b{display:block;font-size:clamp(23px,6.4vw,30px);letter-spacing:-.02em;margin-top:4px}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.bar{display:grid;grid-template-columns:130px 1fr 80px;gap:10px;align-items:center;margin:11px 0;font-size:13px}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chips button{font-size:13px;padding:6px 12px;border-radius:99px;color:var(--mut)}
+#form{display:flex;gap:10px}#q{flex:1;min-width:0}
+#answer{margin-top:16px;font-size:17px;white-space:pre-wrap}
+details{margin-top:10px}summary{cursor:pointer;color:var(--link);font-size:13px}
+pre,.scroll{background:var(--track);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px;overflow:auto;font-size:12px}
+table{border-collapse:collapse;width:100%}td,th{padding:5px 10px;text-align:left;border-bottom:1px solid var(--line)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 10px;border-radius:8px;font-size:12px;display:none;z-index:9}
+#gate{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;z-index:8;padding:16px}
+#gate form{width:min(340px,100%);display:grid;gap:12px}
+svg text{fill:var(--mut)}
+header>div:last-child{display:flex;flex-wrap:wrap;gap:8px}
+[hidden]{display:none!important}
+</style>
+<script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Hospital Command Centre</h1><div class="mut">Demonstration with made-up data. No real patient records.</div></div>
+  <div><select id="theme" aria-label="Theme"><option value="midnight">Midnight theme</option><option value="light">Light theme</option><option value="teal">Clinical Teal theme</option></select>
+  <select id="dept" aria-label="Department"><option value="0">All departments</option></select>
+  <select id="days" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></div>
+</header>
+
+<section class="card ai">
+  <div><span class="mut"><span class="dot"></span><span id="mstate">Groq model</span></span><b id="model">...</b></div>
+  <div><span class="mut">Daily allowance</span><b id="allow">-</b></div>
+  <div><span class="mut">Used today</span><b id="used">-</b></div>
+  <div><span class="mut">Remaining today</span><b id="left">-</b></div>
+  <div style="flex:1;min-width:220px"><div class="meter"><i id="fill"></i></div><div class="mut" id="minute"></div></div>
+</section>
+
+<section class="card" style="margin-bottom:16px">
+  <h2>Ask the dashboard</h2>
+  <form id="form"><input id="q" maxlength="300" placeholder="Ask about the records in plain English" aria-label="Your question"><button class="go" id="send">Ask</button></form>
+  <div class="chips" id="chips"></div>
+  <div class="mut">Questions cover all records; the filters above apply to the figures and charts only.</div>
+  <div id="answer" aria-live="polite"></div>
+  <details id="check" hidden><summary>Check this answer: query and records used</summary><pre id="sql"></pre><div class="scroll" id="rows"></div></details>
+</section>
+
+<section class="grid kpis" id="kpis"></section>
+<section class="card" style="margin-bottom:16px"><h2>Admissions per day</h2><div id="trend"></div><div class="mut">Today is still in progress, so its figure is partial.</div></section>
+<section class="grid two">
+  <div class="card"><h2>Bed occupancy now</h2><div id="beds"></div></div>
+  <div class="card"><h2>Admissions by department</h2><div id="bydept"></div></div>
+</section>
+<section class="card"><h2>Appointments up to today, by status</h2><div id="appts"></div></section>
+<div class="mut" style="margin-top:10px">Emergency room figures ignore the department filter.</div>
+</main>
+<div id="tip"></div>
+<div id="gate"><form class="card" id="login"><h2>Enter password</h2><input type="password" id="pw" aria-label="Password"><button class="go">Open dashboard</button><div class="mut" id="gerr"></div></form></div>
+
+<script>
+const $ = id => document.getElementById(id), fmt = n => Math.round(n).toLocaleString("en");
+let password = "";
+function el(tag, text, cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
+async function api(path, options={}){
+  const r = await fetch(path,{...options,headers:{"Content-Type":"application/json","X-Password":encodeURIComponent(password)}});
+  const data = await r.json().catch(()=>({error:"The server did not respond properly."}));
+  if(r.status===401){$("gate").style.display="grid"; throw new Error(data.error)}
+  if(!r.ok) throw new Error(data.error);
+  return data;
+}
+function showUsage(u){
+  $("model").textContent=u.model;
+  $("mstate").textContent=u.confirmed?"Model in use (reported by Groq)":"Model selected";
+  $("allow").textContent=fmt(u.allowance); $("used").textContent=fmt(u.used); $("left").textContent=fmt(u.remaining);
+  $("fill").style.width=Math.min(100,u.used/u.allowance*100)+"%";
+  $("minute").textContent=u.minute_left?`This minute: ${fmt(+u.minute_left)} of ${fmt(+u.minute_limit)} tokens left · ${u.requests_left??"?"} requests left today`:"Daily figures are this app's estimate. Per-minute figures appear after a question.";
+}
+function bars(id, items){
+  const box=$(id); box.replaceChildren(); const max=Math.max(1,...items.map(i=>i[2]??i[1]));
+  if(!items.length) box.append(el("div","No records in this period.","mut"));
+  for(const [name,value,cap] of items){
+    const row=el("div",null,"bar"), m=el("div",null,"meter"), i=el("i");
+    i.style.width=(cap?value/cap:value/max)*100+"%"; m.append(i);
+    row.append(el("span",name),m,el("span",cap?`${value}/${cap} · ${Math.round(value/cap*100)}%`:fmt(value))); box.append(row);
+  }
+}
+let daily=[];
+function trend(){
+  const box=$("trend"), W=Math.max(280,box.clientWidth), H=220, L=34, max=Math.ceil(Math.max(4,...daily.map(d=>d[1]))/4)*4;
+  const x=i=>L+(daily.length<2?0:i*(W-L-8)/(daily.length-1)), y=v=>H-24-v/max*(H-36);
+  const line=daily.map((d,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(d[1]).toFixed(1)).join("");
+  let g=""; for(let k=0;k<=4;k++){const v=max*k/4; g+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`}
+  const step=Math.max(1,Math.ceil(daily.length/(W/90)));
+  for(let i=0;i<daily.length;i+=step) g+=`<text x="${x(i)}" y="${H-4}" text-anchor="middle">${new Date(daily[i][0]+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</text>`;
+  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" font-size="11"><defs><linearGradient id="a" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--blue)" stop-opacity=".4"/><stop offset="1" style="stop-color:var(--blue)" stop-opacity="0"/></linearGradient></defs>${g}
+  <path d="${line}L${x(daily.length-1)} ${y(0)}L${L} ${y(0)}Z" fill="url(#a)"/><path d="${line}" fill="none" style="stroke:var(--blue)" stroke-width="2.5"/><circle id="pt" r="5" style="fill:var(--cyan)" opacity="0"/></svg>`;
+  const svg=box.firstChild;
+  svg.onpointermove=e=>{const r=svg.getBoundingClientRect(), i=Math.max(0,Math.min(daily.length-1,Math.round(((e.clientX-r.left)*W/r.width-L)/(W-L-8)*(daily.length-1))));
+    const p=svg.querySelector("#pt"); p.setAttribute("cx",x(i)); p.setAttribute("cy",y(daily[i][1])); p.setAttribute("opacity",1);
+    const t=$("tip"); t.textContent=`${daily[i][0]}: ${daily[i][1]} admissions`; t.style.cssText=`display:block;left:${Math.min(e.clientX+12,innerWidth-170)}px;top:${e.clientY-36}px`};
+  svg.onpointerleave=()=>{$("tip").style.display="none"; svg.querySelector("#pt").setAttribute("opacity",0)};
+}
+async function load(){
+  const d=await api(`/api/overview?days=${$("days").value}&department=${$("dept").value}`);
+  if($("dept").options.length===1) for(const [id,name] of d.departments) $("dept").add(new Option(name,id));
+  $("kpis").replaceChildren(...[["Admissions",fmt(d.admissions)],["Discharges",fmt(d.discharges)],["Beds occupied now",`${d.occupied} / ${d.beds}`],["Amount billed",fmt(d.billed)],["ER visits",fmt(d.er_visits)],["Average ER wait",d.er_wait==null?"-":fmt(d.er_wait)+" min"]]
+    .map(([k,v])=>{const c=el("div",null,"card"); c.append(el("span",k,"mut"),el("b",v)); return c}));
+  daily=d.daily; trend(); bars("beds",d.occupancy); bars("bydept",d.by_department); bars("appts",d.appointments);
+  showUsage(await api("/api/usage"));
+  $("gate").style.display="none";
+}
+$("form").onsubmit=async e=>{
+  e.preventDefault(); const question=$("q").value.trim(); if(!question)return;
+  $("send").disabled=true; $("check").hidden=true; $("answer").textContent="Checking the records...";
+  try{
+    const {result,usage}=await api("/api/ask",{method:"POST",body:JSON.stringify({question})});
+    $("answer").textContent=result.answer; showUsage(usage);
+    if(result.sql){
+      $("check").hidden=false; $("sql").textContent=result.sql; const t=el("table");
+      for(const [i,row] of [result.columns||[],...(result.rows||[])].entries()){const tr=el("tr"); row.forEach(v=>tr.append(el(i?"td":"th",v==null?"-":v))); t.append(tr)}
+      $("rows").replaceChildren(t); if(result.truncated)$("rows").append(el("div","Only the first 50 rows were used.","mut"));
+    }
+  }catch(err){$("answer").textContent=err.message}
+  $("send").disabled=false;
+};
+for(const text of ["Which department had the most admissions last month?","What is the average ER wait by triage level?","How much billing is still pending?"]){
+  const b=el("button",text); b.type="button"; b.onclick=()=>{$("q").value=text;$("form").requestSubmit()}; $("chips").append(b)}
+const refresh=()=>load().catch(e=>{$("answer").textContent=e.message});
+$("login").onsubmit=e=>{e.preventDefault(); password=$("pw").value; load().catch(err=>{$("gerr").textContent=err.message})};
+$("theme").value=document.documentElement.dataset.theme||"midnight";
+$("theme").onchange=()=>{document.documentElement.dataset.theme=$("theme").value; try{localStorage.setItem("theme",$("theme").value)}catch(e){}};
+$("days").onchange=$("dept").onchange=refresh;
+addEventListener("resize",()=>daily.length&&trend());
+refresh();
+</script>
+</body>
+</html>

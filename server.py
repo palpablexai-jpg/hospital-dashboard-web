@@ -11,11 +11,15 @@ from urllib.parse import unquote
 import groq
 from flask import Flask, jsonify, request, send_from_directory
 
+import ask as ask_module
 import database
-from ask import MODEL, ask
+import insights
+import modules as modules_module
+from ask import MODEL, ask, open_db
 from insights import predictions
 from modules import MODULES
 
+VERSION = "6"
 DAILY_TOKENS = int(os.environ.get("DAILY_TOKENS", 200_000))  # check yours at console.groq.com
 ACTIONS_DB = Path(__file__).with_name("actions.db")
 BY_ID = {m["id"]: m for m in MODULES}
@@ -78,8 +82,7 @@ MODULE_SECONDS = float(os.environ.get("MODULE_SECONDS", 40))
 
 def records():
     """Read-only connection that remembers its latest query and gives up when a page takes too long."""
-    con = sqlite3.connect(str(ready_database()), timeout=10)
-    con.execute("PRAGMA query_only = ON")  # read-only without relying on special file paths
+    con = open_db(ready_database())
     request.last = {}
     con.set_trace_callback(lambda sql: request.last.update(sql=" ".join(sql.split())[:110]))
     started = time.time()
@@ -103,7 +106,9 @@ def preparing(_):
 
 @app.get("/status")
 def status():
-    return jsonify(ready=database.DB_PATH.exists(), building=build_state["running"], error=build_state["error"],
+    return jsonify(versions={"server": VERSION, "ask": ask_module.VERSION, "data": database.VERSION,
+                             "modules": modules_module.VERSION, "insights": insights.VERSION},
+                   ready=database.DB_PATH.exists(), building=build_state["running"], error=build_state["error"],
                    build_seconds=build_state["seconds"],
                    running_for=round(time.time() - build_state["started"]) if build_state["running"] else None)
 
@@ -158,15 +163,23 @@ def diag():
     import resource
     import sys
     db = database.DB_PATH
-    info = {"python": sys.version.split()[0], "sqlite": sqlite3.sqlite_version, "cpus": os.cpu_count(),
+    info = {"version": VERSION, "python": sys.version.split()[0], "sqlite": sqlite3.sqlite_version, "cpus": os.cpu_count(),
             "peak_memory_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
             "threads_running": threading.active_count(), "building": build_state["running"],
             "build_seconds": build_state["seconds"], "build_error": build_state["error"],
             "database_mb": round(db.stat().st_size / 1e6, 1) if db.exists() else None}
     if not db.exists():
         return jsonify(info)
-    con = sqlite3.connect(str(db), timeout=10)
-    con.execute("PRAGMA query_only = ON")
+    for mode, uri in [("normal", str(db)), ("immutable", None)]:  # which way of opening works here?
+        try:
+            if uri:
+                sqlite3.connect(uri, timeout=3).execute("SELECT COUNT(*) FROM wards").fetchone()
+            else:
+                open_db(db).execute("SELECT COUNT(*) FROM wards").fetchone()
+            info["open_" + mode] = "ok"
+        except Exception as error:
+            info["open_" + mode] = repr(error)
+    con = open_db(db)
     started = time.time()
     con.set_progress_handler(lambda: time.time() - started > 25, 20_000)
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

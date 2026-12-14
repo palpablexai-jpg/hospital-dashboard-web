@@ -2,10 +2,13 @@
 
 Choosing tables first keeps each request small enough for Groq's free tier.
 """
+VERSION = "6"
+
 import json
 import re
 import sqlite3
 import time
+from pathlib import Path
 from datetime import datetime
 
 MODEL = "openai/gpt-oss-120b"
@@ -40,10 +43,17 @@ work_orders.equipment_id joins equipment.id."""
 ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
 
+def open_db(db_path):
+    """Read-only connection with no file locking. Safe because the records are only ever replaced
+    as a whole new file, never edited in place."""
+    con = sqlite3.connect(Path(db_path).resolve().as_uri() + "?immutable=1", uri=True, timeout=10)
+    con.execute("PRAGMA query_only = ON")
+    return con
+
+
 def run_query(db_path, sql, max_rows=MAX_ROWS, seconds=5):
     """Run ONE read-only query. Anything that could change data is refused."""
-    con = sqlite3.connect(str(db_path), timeout=10)
-    con.execute("PRAGMA query_only = ON")
+    con = open_db(db_path)
     try:
         con.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in ALLOWED else sqlite3.SQLITE_DENY)
         deadline = time.monotonic() + seconds
@@ -60,8 +70,7 @@ def run_query(db_path, sql, max_rows=MAX_ROWS, seconds=5):
 
 def describe(db_path, tables):
     """Columns of the chosen tables, with the allowed values of short category columns."""
-    con = sqlite3.connect(str(db_path), timeout=10)
-    con.execute("PRAGMA query_only = ON")
+    con = open_db(db_path)
     lines = []
     for table in tables:
         columns = []

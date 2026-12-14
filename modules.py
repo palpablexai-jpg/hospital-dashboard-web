@@ -4,6 +4,8 @@ SQL parameters: :start and :end bound the chosen period, :now is the current tim
 Targets are DEMONSTRATION values, not clinical standards.
 """
 
+VERSION = "6"
+
 def K(label, sql, unit="", target=None, good=None, drill=None):
     return dict(label=label, sql=sql, unit=unit, target=target, good=good, drill=drill)
 

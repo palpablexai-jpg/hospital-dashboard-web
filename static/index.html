@@ -86,7 +86,7 @@ dialog::backdrop{background:#0009}
 <nav id="nav" aria-label="Departments"></nav>
 <main>
 <header>
-  <div class="row"><button id="menu" aria-label="Open menu">☰</button><div><h1 id="title">Hospital Command Centre</h1><div class="mut">200-bed secondary hospital · Simulated data, no real patients · Demo targets</div></div></div>
+  <div class="row"><button id="menu" aria-label="Open menu">☰</button><div><h1 id="title">Hospital Command Centre</h1><div class="mut">200-bed secondary hospital · Simulated data, no real patients · Demo targets</div><div class="mut" id="version"></div></div></div>
   <div class="row">
     <select id="theme" aria-label="Theme"><option value="midnight">Midnight theme</option><option value="light">Light theme</option><option value="teal">Clinical Teal theme</option></select>
     <select id="days" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select>
@@ -123,10 +123,16 @@ dialog::backdrop{background:#0009}
   <label>Deadline<input name="deadline" type="date"></label>
   <div class="row"><button class="go">Save action</button><button type="button" id="acancel">Cancel</button></div>
 </form></dialog>
-<div id="gate"><form class="card" id="login"><h2>Enter password</h2><input type="password" id="pw" aria-label="Password"><button class="go">Open dashboard</button><div class="mut" id="gerr"></div></form></div>
+<div id="gate"><form class="card" id="login"><h2>Enter password</h2><input type="password" id="pw" aria-label="Password"><button class="go">Open dashboard</button><div class="mut" id="gerr"></div><div class="mut" id="gversion"></div></form></div>
 
 <script>
 const $=id=>document.getElementById(id);
+const PAGE_VERSION="6";
+fetch("/status").then(r=>r.json()).then(d=>{
+  const v=d.versions||{},all=[PAGE_VERSION,...Object.values(v)],same=all.every(x=>x===PAGE_VERSION);
+  const text=same?`Version ${PAGE_VERSION} · all files match`:`⚠ Files from different versions: page ${PAGE_VERSION}, server ${v.server}, ask ${v.ask}, data ${v.data}, modules ${v.modules}, insights ${v.insights}. Upload the latest files.`;
+  for(const id of ["version","gversion"]){const e=$(id);if(e){e.textContent=text;e.style.color=same?"":"var(--bad)"}}
+}).catch(()=>{});
 const COLORS=["#3d8bfd","#e07b39","#2fbf9b","#c26bd6","#d9a520","#e5586b","#7c8cf0","#8a9a5b"];
 const fmt=(n,d=0)=>Number(n).toLocaleString("en",{maximumFractionDigits:d});
 let password="", modules=[], current="overview", ticket=0;

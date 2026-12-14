@@ -23,6 +23,7 @@ STATUSES = ["Open", "In progress", "Resolved"]
 app = Flask(__name__, static_folder="static")
 lock = threading.Lock()
 usage = {}
+page_cache = {}  # short-lived copies of page results; cleared when the server restarts
 
 
 build_state = {"running": False, "started": None, "seconds": None, "error": None}
@@ -107,6 +108,19 @@ def usage_summary():
 
 
 @app.before_request
+def start_timer():
+    request.started = time.time()
+
+
+@app.after_request
+def log_time(response):
+    if request.path.startswith("/api/"):
+        app.logger.warning("%s %s -> %s in %.1f s", request.method, request.full_path.rstrip("?"), response.status_code,
+                           time.time() - getattr(request, "started", time.time()))
+    return response
+
+
+@app.before_request
 def check_password():
     password = os.environ.get("APP_PASSWORD")
     if password and request.path.startswith("/api/"):
@@ -146,6 +160,9 @@ def module(module_id):
     if not m:
         return jsonify(error="Unknown page."), 404
     days, now, before = period()
+    cached = page_cache.get((module_id, days))
+    if cached and time.time() - cached[0] < 60:
+        return jsonify(cached[1])
     con = records()
     value = lambda sql, p: con.execute(sql, p).fetchone()[0]
 
@@ -167,6 +184,7 @@ def module(module_id):
         result["alerts"] = [dict(zip(("severity", "module", "title", "detail", "action"), r))
                             for r in con.execute("SELECT * FROM alerts")]
     con.close()
+    page_cache[(module_id, days)] = (time.time(), result)
     return jsonify(result)
 
 

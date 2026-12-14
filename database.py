@@ -379,8 +379,17 @@ def build(path=DB_PATH, now=None, seed=42):
     feeds = ["Patient registration", "Admissions", "Laboratory system", "Radiology system", "Pharmacy", "Billing and claims", "HR and payroll", "Inventory", "Biomedical assets", "Patient feedback"]
     insert("data_feeds", [(s, f(now - (timedelta(hours=31) if s == "HR and payroll" else timedelta(minutes=R.randint(2, 55)))), "Delayed" if s == "HR and payroll" else "OK", 14 if s == "HR and payroll" else R.choice([0, 0, 0, 1])) for s in feeds])
 
-    con.execute("CREATE INDEX i1 ON admissions(admitted_at)")
-    con.execute("CREATE INDEX i2 ON work_orders(equipment_id)")
+    for n, (table, column) in enumerate([
+            ("admissions", "admitted_at"), ("admissions", "discharged_at"), ("admissions", "ward"), ("ed_visits", "arrived_at"),
+            ("opd_visits", "scheduled_at"), ("surgeries", "scheduled_at"), ("deliveries", "delivered_at"), ("anc_visits", "visited_at"),
+            ("incidents", "occurred_at"), ("infections", "detected_at"), ("ipc_audits", "day"), ("lab_tests", "requested_at"),
+            ("imaging", "requested_at"), ("prescriptions", "prescribed_at"), ("bills", "billed_at"), ("claims", "service_date"),
+            ("claims", "submitted_at"), ("claims", "status"), ("feedback", "given_at"), ("complaints", "opened_at"),
+            ("work_orders", "equipment_id"), ("work_orders", "opened_at"), ("shifts", "day"), ("facility_daily", "day"),
+            ("facility_requests", "opened_at"), ("ambulance_trips", "called_at"), ("unbilled_services", "service_date"),
+            ("lab_tests", "critical"), ("beds", "ward")]):
+        con.execute(f"CREATE INDEX ix{n} ON {table}({column})")
+    con.execute("ANALYZE")
     write_alerts(con, now)
     con.commit()
     con.close()

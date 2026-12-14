@@ -73,8 +73,24 @@ def ready_database():
     return database.DB_PATH
 
 
+MODULE_SECONDS = float(os.environ.get("MODULE_SECONDS", 40))
+
+
 def records():
-    return sqlite3.connect(f"file:{ready_database()}?mode=ro", uri=True)
+    """Read-only connection that remembers its latest query and gives up when a page takes too long."""
+    con = sqlite3.connect(f"file:{ready_database()}?mode=ro", uri=True)
+    request.last = {}
+    con.set_trace_callback(lambda sql: request.last.update(sql=" ".join(sql.split())[:110]))
+    started = time.time()
+    con.set_progress_handler(lambda: time.time() - started > MODULE_SECONDS, 20_000)
+    return con
+
+
+@app.errorhandler(sqlite3.OperationalError)
+def too_slow(error):
+    last = getattr(request, "last", {}).get("sql", "unknown")
+    app.logger.warning("Database step failed or timed out (%s). Last query: %s", error, last)
+    return jsonify(error=f"This page took too long to load on the free server. Try again, or choose a shorter period. (Stopped at: {last})"), 500
 
 
 @app.errorhandler(Preparing)
@@ -160,6 +176,7 @@ def module(module_id):
     if not m:
         return jsonify(error="Unknown page."), 404
     days, now, before = period()
+    app.logger.warning("Loading page %s...", module_id)
     cached = page_cache.get((module_id, days))
     if cached and time.time() - cached[0] < 60:
         return jsonify(cached[1])

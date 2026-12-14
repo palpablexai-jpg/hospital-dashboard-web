@@ -78,7 +78,8 @@ MODULE_SECONDS = float(os.environ.get("MODULE_SECONDS", 40))
 
 def records():
     """Read-only connection that remembers its latest query and gives up when a page takes too long."""
-    con = sqlite3.connect(f"file:{ready_database()}?mode=ro", uri=True)
+    con = sqlite3.connect(str(ready_database()), timeout=10)
+    con.execute("PRAGMA query_only = ON")  # read-only without relying on special file paths
     request.last = {}
     con.set_trace_callback(lambda sql: request.last.update(sql=" ".join(sql.split())[:110]))
     started = time.time()
@@ -90,7 +91,7 @@ def records():
 def too_slow(error):
     last = getattr(request, "last", {}).get("sql", "unknown")
     app.logger.warning("Database step failed or timed out (%s). Last query: %s", error, last)
-    return jsonify(error=f"This page took too long to load on the free server. Try again, or choose a shorter period. (Stopped at: {last})"), 500
+    return jsonify(error=f"The database step failed: {error}. Last query: {last}"), 500
 
 
 @app.errorhandler(Preparing)

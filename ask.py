@@ -42,7 +42,8 @@ ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, 
 
 def run_query(db_path, sql, max_rows=MAX_ROWS, seconds=5):
     """Run ONE read-only query. Anything that could change data is refused."""
-    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    con = sqlite3.connect(str(db_path), timeout=10)
+    con.execute("PRAGMA query_only = ON")
     try:
         con.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in ALLOWED else sqlite3.SQLITE_DENY)
         deadline = time.monotonic() + seconds
@@ -59,7 +60,8 @@ def run_query(db_path, sql, max_rows=MAX_ROWS, seconds=5):
 
 def describe(db_path, tables):
     """Columns of the chosen tables, with the allowed values of short category columns."""
-    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    con = sqlite3.connect(str(db_path), timeout=10)
+    con.execute("PRAGMA query_only = ON")
     lines = []
     for table in tables:
         columns = []

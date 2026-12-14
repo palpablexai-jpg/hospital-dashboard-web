@@ -152,6 +152,44 @@ def home():
     return send_from_directory("static", "index.html")
 
 
+@app.get("/diag")
+def diag():
+    """Timings and versions only, no hospital data. Open it in the browser when something is slow."""
+    import resource
+    import sys
+    db = database.DB_PATH
+    info = {"python": sys.version.split()[0], "sqlite": sqlite3.sqlite_version, "cpus": os.cpu_count(),
+            "peak_memory_mb": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024,
+            "threads_running": threading.active_count(), "building": build_state["running"],
+            "build_seconds": build_state["seconds"], "build_error": build_state["error"],
+            "database_mb": round(db.stat().st_size / 1e6, 1) if db.exists() else None}
+    if not db.exists():
+        return jsonify(info)
+    con = sqlite3.connect(str(db), timeout=10)
+    con.execute("PRAGMA query_only = ON")
+    started = time.time()
+    con.set_progress_handler(lambda: time.time() - started > 25, 20_000)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    params = {"start": str(date.today() - timedelta(days=29)), "end": now, "now": now}
+    timings, label = [], "(none)"
+    try:
+        t = time.time()
+        info["count_admissions"] = con.execute("SELECT COUNT(*) FROM admissions").fetchone()[0]
+        info["count_query_seconds"] = round(time.time() - t, 3)
+        for item in BY_ID["overview"]["kpis"] + BY_ID["overview"]["charts"] + BY_ID["overview"]["tables"]:
+            label = item.get("label") or item.get("title")
+            t = time.time()
+            con.execute(item["sql"], params).fetchall()
+            timings.append((round(time.time() - t, 2), label))
+        info["overview_ok"] = True
+    except Exception as error:
+        info.update(overview_ok=False, error=repr(error), stopped_at=label)
+    info["overview_total_seconds"] = round(time.time() - started, 2)
+    info["slowest_steps"] = sorted(timings, reverse=True)[:5]
+    con.close()
+    return jsonify(info)
+
+
 @app.get("/api/usage")
 def get_usage():
     return jsonify(usage_summary())

@@ -6,62 +6,92 @@
 <title>Hospital Command Centre</title>
 <style>
 :root{--bg:#070d1a;--card:#101a2e;--line:#1f2d49;--ink:#eef3ff;--mut:#8c9bbd;--blue:#3d8bfd;--cyan:#22d3ee;--field:#0b1426;--track:#0a1224;--card2:#13203a;--link:#22d3ee;
- --glow1:#16305f;--glow2:#0b3a4a;--title1:#fff;--title2:#8fd8ff;--shadow:#0005;--btn1:#2563eb;--btn2:#0e7490;color-scheme:dark}
+ --glow1:#16305f;--glow2:#0b3a4a;--title1:#fff;--title2:#8fd8ff;--shadow:#0005;--btn1:#2563eb;--btn2:#0e7490;--ok:#34d399;--bad:#ff7b72;--warn:#f5b942;color-scheme:dark}
 :root[data-theme=light]{--bg:#fff;--card:#fff;--card2:#fff;--line:#dbe3ee;--ink:#101828;--mut:#4b5870;--blue:#1d5fd1;--cyan:#0e8fb0;--field:#f7f9fc;--track:#e9eef6;--link:#0b6a86;
- --glow1:#fff;--glow2:#fff;--title1:#101828;--title2:#1d5fd1;--shadow:#1018281a;--btn1:#1d5fd1;--btn2:#0b6a86;color-scheme:light}
+ --glow1:#fff;--glow2:#fff;--title1:#101828;--title2:#1d5fd1;--shadow:#1018281a;--btn1:#1d5fd1;--btn2:#0b6a86;--ok:#067647;--bad:#c4281c;--warn:#a05a00;color-scheme:light}
 :root[data-theme=teal]{--bg:#06231f;--card:#0c322d;--card2:#104039;--line:#1f564d;--ink:#effcf8;--mut:#a3cbc0;--blue:#2fbf9b;--cyan:#a7e8bd;--field:#082a25;--track:#071f1b;--link:#8ee6cc;
  --glow1:#14584b;--glow2:#0e4a52;--title1:#fff;--title2:#9ff0d2;--shadow:#0005;--btn1:#0f766e;--btn2:#047857}
 *{box-sizing:border-box;margin:0}
 body{font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);min-height:100vh;
  background:radial-gradient(900px 500px at 10% -10%,var(--glow1) 0,transparent 60%),radial-gradient(800px 500px at 100% 0,var(--glow2) 0,transparent 55%),var(--bg)}
-main{max-width:1200px;margin:auto;padding:28px 16px 60px}
-header{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
-h1{font-size:clamp(24px,4vw,34px);letter-spacing:-.02em;background:linear-gradient(90deg,var(--title1),var(--title2));-webkit-background-clip:text;background-clip:text;color:transparent}
-h2{font-size:15px;font-weight:600;margin-bottom:14px}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr)}
+nav{border-right:1px solid var(--line);padding:18px 12px;height:100vh;position:sticky;top:0;overflow:auto;background:var(--card)}
+nav .brand{font-weight:700;font-size:17px;padding:0 8px 8px}
+nav h3{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:16px 8px 4px}
+nav a{display:block;padding:6px 10px;border-radius:9px;color:var(--ink);text-decoration:none;font-size:14px}
+nav a:hover{background:var(--track)}
+nav a.on{background:linear-gradient(90deg,var(--btn1),var(--btn2));color:#fff}
+main{padding:22px clamp(12px,2.5vw,30px) 60px;min-width:0}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+h1{font-size:clamp(22px,3vw,30px);letter-spacing:-.02em;background:linear-gradient(90deg,var(--title1),var(--title2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h2{font-size:15px;font-weight:600;margin-bottom:12px}
 .mut{color:var(--mut);font-size:13px}
-select,input,button{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:10px 14px;outline:none}
-select:focus-visible,input:focus-visible,button:focus-visible{border-color:var(--cyan)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input,button,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:9px 12px;outline:none;min-width:0}
+select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible{border-color:var(--cyan);outline:2px solid var(--cyan)}
 button{cursor:pointer}
 .go{color:#fff;background:linear-gradient(90deg,var(--btn1),var(--btn2));border:0;font-weight:600}
+.small{font-size:12px;padding:5px 10px}
 button:disabled{opacity:.5;cursor:default}
-.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 18px 40px var(--shadow);min-width:0;animation:up .5s both}
-@keyframes up{from{opacity:0;transform:translateY(12px)}}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 14px 32px var(--shadow);min-width:0;animation:up .4s both}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-.ai{display:flex;flex-wrap:wrap;gap:14px 34px;margin:22px 0;padding:16px 20px;align-items:center}
-.ai b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 12px #34d399;margin-right:8px}
+.ai{display:flex;flex-wrap:wrap;gap:10px 28px;margin:16px 0;padding:12px 18px;align-items:center}
+.ai b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#34d399;box-shadow:0 0 12px #34d399;margin-right:7px}
 .meter{height:8px;border-radius:9px;background:var(--track);overflow:hidden}
-.meter i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--cyan));transition:width .8s}
-.grid{display:grid;gap:16px;margin-bottom:16px}
-.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.kpis b{display:block;font-size:clamp(23px,6.4vw,30px);letter-spacing:-.02em;margin-top:4px}
-.two{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+.meter i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.grid{display:grid;gap:14px;margin-bottom:14px}
+.kpis{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.kpi{padding:14px 16px;text-align:left}
+.kpi b{display:block;font-size:clamp(22px,2.3vw,28px);letter-spacing:-.02em;margin:2px 0}
+button.kpi{color:var(--ink)} button.kpi:hover{border-color:var(--cyan)}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr))}
 svg{display:block;width:100%;height:auto;overflow:visible}
-.bar{display:grid;grid-template-columns:130px 1fr 80px;gap:10px;align-items:center;margin:11px 0;font-size:13px}
-.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.chips button{font-size:13px;padding:6px 12px;border-radius:99px;color:var(--mut)}
-#form{display:flex;gap:10px}#q{flex:1;min-width:0}
-#answer{margin-top:16px;font-size:17px;white-space:pre-wrap}
+svg text{fill:var(--mut)}
+.bar{display:grid;grid-template-columns:minmax(90px,38%) 1fr auto;gap:10px;align-items:center;margin:9px 0;font-size:13px}
+.bar span:last-child{text-align:right;min-width:44px;font-variant-numeric:tabular-nums}
+.donut{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.donut svg{width:150px;flex:none}
+.legend{font-size:13px;flex:1;min-width:150px}.legend div{display:flex;gap:8px;align-items:center;margin:4px 0}
+.legend i{width:10px;height:10px;border-radius:3px;flex:none}.legend span:last-child{margin-left:auto;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto;max-height:420px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:7px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);color:var(--mut);font-weight:600}
+td.wrap{white-space:normal;min-width:220px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0}
+.chips button{font-size:12px;padding:5px 11px;border-radius:99px;color:var(--mut)}
+#form{display:flex;gap:10px}#q{flex:1}
+#answer{white-space:pre-wrap;font-size:16px}#answer:not(:empty){margin-top:14px}
 details{margin-top:10px}summary{cursor:pointer;color:var(--link);font-size:13px}
-pre,.scroll{background:var(--track);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px;overflow:auto;font-size:12px}
-table{border-collapse:collapse;width:100%}td,th{padding:5px 10px;text-align:left;border-bottom:1px solid var(--line)}
+pre{background:var(--track);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;white-space:pre-wrap;font-size:12px}
+.alert{display:grid;grid-template-columns:92px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.sev{font-weight:700;font-size:12px}
 #tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:5px 10px;border-radius:8px;font-size:12px;display:none;z-index:9}
 #gate{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;z-index:8;padding:16px}
 #gate form{width:min(340px,100%);display:grid;gap:12px}
-svg text{fill:var(--mut)}
-header>div:last-child{display:flex;flex-wrap:wrap;gap:8px}
+dialog{color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(900px,94vw);margin:auto}
+dialog::backdrop{background:#0009}
+.fields{display:grid;gap:10px}.fields label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+#menu{display:none}
 [hidden]{display:none!important}
+@media (max-width:820px){.shell{display:block}nav{position:fixed;z-index:7;left:0;top:0;width:260px;transform:translateX(-101%);transition:transform .2s}nav.open{transform:none}#menu{display:inline-block}.alert{grid-template-columns:1fr}}
+@media print{nav,.ai,#askbox,header .row,.chips,button.small,#tip{display:none!important}.shell{display:block}.card{box-shadow:none;break-inside:avoid;animation:none}.scroll{max-height:none;overflow:visible}td,th{white-space:normal}}
 </style>
 <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
+<div class="shell">
+<nav id="nav" aria-label="Departments"></nav>
 <main>
 <header>
-  <div><h1>Hospital Command Centre</h1><div class="mut">Demonstration with made-up data. No real patient records.</div></div>
-  <div><select id="theme" aria-label="Theme"><option value="midnight">Midnight theme</option><option value="light">Light theme</option><option value="teal">Clinical Teal theme</option></select>
-  <select id="dept" aria-label="Department"><option value="0">All departments</option></select>
-  <select id="days" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select></div>
+  <div class="row"><button id="menu" aria-label="Open menu">☰</button><div><h1 id="title">Hospital Command Centre</h1><div class="mut">200-bed secondary hospital · Simulated data, no real patients · Demo targets</div></div></div>
+  <div class="row">
+    <select id="theme" aria-label="Theme"><option value="midnight">Midnight theme</option><option value="light">Light theme</option><option value="teal">Clinical Teal theme</option></select>
+    <select id="days" aria-label="Period"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select>
+    <button id="print">Print / save PDF</button>
+  </div>
 </header>
 
 <section class="card ai">
@@ -69,105 +99,220 @@ header>div:last-child{display:flex;flex-wrap:wrap;gap:8px}
   <div><span class="mut">Daily allowance</span><b id="allow">-</b></div>
   <div><span class="mut">Used today</span><b id="used">-</b></div>
   <div><span class="mut">Remaining today</span><b id="left">-</b></div>
-  <div style="flex:1;min-width:220px"><div class="meter"><i id="fill"></i></div><div class="mut" id="minute"></div></div>
+  <div style="flex:1;min-width:200px"><div class="meter"><i id="fill"></i></div><div class="mut" id="minute"></div></div>
 </section>
 
-<section class="card" style="margin-bottom:16px">
-  <h2>Ask the dashboard</h2>
-  <form id="form"><input id="q" maxlength="300" placeholder="Ask about the records in plain English" aria-label="Your question"><button class="go" id="send">Ask</button></form>
+<section class="card" id="askbox" style="margin-bottom:14px">
+  <h2>Ask the dashboard <span class="mut">· any department</span></h2>
+  <form id="form"><input id="q" maxlength="300" placeholder="e.g. Which insurer rejects the most claims?" aria-label="Your question"><button class="go" id="send">Ask</button></form>
   <div class="chips" id="chips"></div>
-  <div class="mut">Questions cover all records; the filters above apply to the figures and charts only.</div>
   <div id="answer" aria-live="polite"></div>
-  <details id="check" hidden><summary>Check this answer: query and records used</summary><pre id="sql"></pre><div class="scroll" id="rows"></div></details>
+  <details id="check" hidden><summary>Check this answer: queries and records used</summary><div id="evidence"></div></details>
 </section>
 
-<section class="grid kpis" id="kpis"></section>
-<section class="card" style="margin-bottom:16px"><h2>Admissions per day</h2><div id="trend"></div><div class="mut">Today is still in progress, so its figure is partial.</div></section>
-<section class="grid two">
-  <div class="card"><h2>Bed occupancy now</h2><div id="beds"></div></div>
-  <div class="card"><h2>Admissions by department</h2><div id="bydept"></div></div>
-</section>
-<section class="card"><h2>Appointments up to today, by status</h2><div id="appts"></div></section>
-<div class="mut" style="margin-top:10px">Emergency room figures ignore the department filter.</div>
+<div id="page"></div>
 </main>
+</div>
 <div id="tip"></div>
+<dialog id="drill"><div class="row" style="justify-content:space-between"><h2 id="dtitle"></h2><button id="dclose">Close</button></div><div id="dbody"></div></dialog>
+<dialog id="editor"><form class="fields" id="aform"><h2>New management action</h2>
+  <label>Problem<input name="problem" required maxlength="300"></label>
+  <label>Department<input name="department" maxlength="100"></label>
+  <label>Assigned officer<input name="officer" maxlength="100"></label>
+  <label>Corrective action<input name="action" maxlength="300"></label>
+  <label>Deadline<input name="deadline" type="date"></label>
+  <div class="row"><button class="go">Save action</button><button type="button" id="acancel">Cancel</button></div>
+</form></dialog>
 <div id="gate"><form class="card" id="login"><h2>Enter password</h2><input type="password" id="pw" aria-label="Password"><button class="go">Open dashboard</button><div class="mut" id="gerr"></div></form></div>
 
 <script>
-const $ = id => document.getElementById(id), fmt = n => Math.round(n).toLocaleString("en");
-let password = "";
-function el(tag, text, cls){const e=document.createElement(tag); if(text!=null)e.textContent=text; if(cls)e.className=cls; return e}
-async function api(path, options={}){
-  const r = await fetch(path,{...options,headers:{"Content-Type":"application/json","X-Password":encodeURIComponent(password)}});
-  const data = await r.json().catch(()=>({error:"The server did not respond properly."}));
-  if(r.status===401){$("gate").style.display="grid"; throw new Error(data.error)}
-  if(!r.ok) throw new Error(data.error);
+const $=id=>document.getElementById(id);
+const COLORS=["#3d8bfd","#e07b39","#2fbf9b","#c26bd6","#d9a520","#e5586b","#7c8cf0","#8a9a5b"];
+const fmt=(n,d=0)=>Number(n).toLocaleString("en",{maximumFractionDigits:d});
+let password="", modules=[], current="overview", ticket=0;
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function add(parent,...kids){parent.append(...kids);return parent}
+async function api(path,body){
+  const r=await fetch(path,{method:body?"POST":"GET",body:body&&JSON.stringify(body),headers:{"Content-Type":"application/json","X-Password":encodeURIComponent(password)}});
+  const data=await r.json().catch(()=>({error:"The server did not respond properly."}));
+  if(r.status===401){$("gate").style.display="grid";throw new Error(data.error)}
+  if(!r.ok)throw new Error(data.error||"Something went wrong.");
   return data;
 }
 function showUsage(u){
-  $("model").textContent=u.model;
-  $("mstate").textContent=u.confirmed?"Model in use (reported by Groq)":"Model selected";
-  $("allow").textContent=fmt(u.allowance); $("used").textContent=fmt(u.used); $("left").textContent=fmt(u.remaining);
+  $("model").textContent=u.model; $("mstate").textContent=u.confirmed?"Model in use (reported by Groq)":"Model selected";
+  $("allow").textContent=fmt(u.allowance);$("used").textContent=fmt(u.used);$("left").textContent=fmt(u.remaining);
   $("fill").style.width=Math.min(100,u.used/u.allowance*100)+"%";
-  $("minute").textContent=u.minute_left?`This minute: ${fmt(+u.minute_left)} of ${fmt(+u.minute_limit)} tokens left · ${u.requests_left??"?"} requests left today`:"Daily figures are this app's estimate. Per-minute figures appear after a question.";
+  $("minute").textContent=u.minute_left?`This minute: ${fmt(u.minute_left)} of ${fmt(u.minute_limit)} tokens left · ${u.requests_left??"?"} requests left today`:"Daily figures are this app's estimate. Per-minute figures appear after a question.";
 }
-function bars(id, items){
-  const box=$(id); box.replaceChildren(); const max=Math.max(1,...items.map(i=>i[2]??i[1]));
-  if(!items.length) box.append(el("div","No records in this period.","mut"));
-  for(const [name,value,cap] of items){
-    const row=el("div",null,"bar"), m=el("div",null,"meter"), i=el("i");
-    i.style.width=(cap?value/cap:value/max)*100+"%"; m.append(i);
-    row.append(el("span",name),m,el("span",cap?`${value}/${cap} · ${Math.round(value/cap*100)}%`:fmt(value))); box.append(row);
-  }
+function show(value,unit){
+  if(value==null)return "-";
+  const v=fmt(value,Math.abs(value)<100&&unit!=="money"?1:0);
+  return unit==="money"||!unit?v:unit==="%"||unit==="/5"?v+unit:v+" "+unit;
 }
-let daily=[];
-function trend(){
-  const box=$("trend"), W=Math.max(280,box.clientWidth), H=220, L=34, max=Math.ceil(Math.max(4,...daily.map(d=>d[1]))/4)*4;
-  const x=i=>L+(daily.length<2?0:i*(W-L-8)/(daily.length-1)), y=v=>H-24-v/max*(H-36);
-  const line=daily.map((d,i)=>(i?"L":"M")+x(i).toFixed(1)+" "+y(d[1]).toFixed(1)).join("");
-  let g=""; for(let k=0;k<=4;k++){const v=max*k/4; g+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`}
-  const step=Math.max(1,Math.ceil(daily.length/(W/90)));
-  for(let i=0;i<daily.length;i+=step) g+=`<text x="${x(i)}" y="${H-4}" text-anchor="middle">${new Date(daily[i][0]+"T00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"})}</text>`;
-  box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" font-size="11"><defs><linearGradient id="a" x1="0" x2="0" y1="0" y2="1"><stop style="stop-color:var(--blue)" stop-opacity=".4"/><stop offset="1" style="stop-color:var(--blue)" stop-opacity="0"/></linearGradient></defs>${g}
-  <path d="${line}L${x(daily.length-1)} ${y(0)}L${L} ${y(0)}Z" fill="url(#a)"/><path d="${line}" fill="none" style="stroke:var(--blue)" stroke-width="2.5"/><circle id="pt" r="5" style="fill:var(--cyan)" opacity="0"/></svg>`;
-  const svg=box.firstChild;
-  svg.onpointermove=e=>{const r=svg.getBoundingClientRect(), i=Math.max(0,Math.min(daily.length-1,Math.round(((e.clientX-r.left)*W/r.width-L)/(W-L-8)*(daily.length-1))));
-    const p=svg.querySelector("#pt"); p.setAttribute("cx",x(i)); p.setAttribute("cy",y(daily[i][1])); p.setAttribute("opacity",1);
-    const t=$("tip"); t.textContent=`${daily[i][0]}: ${daily[i][1]} admissions`; t.style.cssText=`display:block;left:${Math.min(e.clientX+12,innerWidth-170)}px;top:${e.clientY-36}px`};
-  svg.onpointerleave=()=>{$("tip").style.display="none"; svg.querySelector("#pt").setAttribute("opacity",0)};
+function grid(columns,rows){
+  const box=el("div",null,"scroll");
+  if(!rows.length)return add(box,el("div","No records.","mut"));
+  const t=el("table");
+  [columns,...rows].forEach((row,i)=>{const tr=el("tr");row.forEach(v=>{const c=el(i?"td":"th",v==null?"-":typeof v==="number"&&!Number.isInteger(v)?fmt(v,2):v);if(String(v).length>45)c.className="wrap";tr.append(c)});t.append(tr)});
+  return add(box,t);
 }
-async function load(){
-  const d=await api(`/api/overview?days=${$("days").value}&department=${$("dept").value}`);
-  if($("dept").options.length===1) for(const [id,name] of d.departments) $("dept").add(new Option(name,id));
-  $("kpis").replaceChildren(...[["Admissions",fmt(d.admissions)],["Discharges",fmt(d.discharges)],["Beds occupied now",`${d.occupied} / ${d.beds}`],["Amount billed",fmt(d.billed)],["ER visits",fmt(d.er_visits)],["Average ER wait",d.er_wait==null?"-":fmt(d.er_wait)+" min"]]
-    .map(([k,v])=>{const c=el("div",null,"card"); c.append(el("span",k,"mut"),el("b",v)); return c}));
-  daily=d.daily; trend(); bars("beds",d.occupancy); bars("bydept",d.by_department); bars("appts",d.appointments);
-  showUsage(await api("/api/usage"));
-  $("gate").style.display="none";
+function csv(name,columns,rows){
+  const cell=v=>{let s=v==null?"":String(v);if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const a=el("a");a.href=URL.createObjectURL(new Blob([[columns,...rows].map(r=>r.map(cell).join(",")).join("\n")],{type:"text/csv"}));
+  a.download=name.replace(/[^\w ]/g,"")+".csv";a.click();URL.revokeObjectURL(a.href);
+}
+function tableCard(title,columns,rows){
+  const head=add(el("div",null,"row"),el("h2",title));head.style.justifyContent="space-between";
+  const b=el("button","Download CSV","small");b.onclick=()=>csv(title,columns,rows);head.append(b);
+  return add(el("section",null,"card grid"),head,grid(columns,rows));
+}
+function bars(box,rows){
+  const max=Math.max(1e-9,...rows.map(r=>r[1]||0));
+  for(const [name,v] of rows){const m=el("div",null,"meter"),i=el("i");i.style.width=(v||0)/max*100+"%";m.append(i);box.append(add(el("div",null,"bar"),el("span",name),m,el("span",fmt(v,2))))}
+}
+function donut(box,rows){
+  const total=rows.reduce((s,r)=>s+r[1],0)||1, wrap=el("div",null,"donut"), legend=el("div",null,"legend");
+  let at=0,arcs="";
+  rows.forEach(([name,v],i)=>{const share=v/total*100,c=COLORS[i%COLORS.length];
+    arcs+=`<circle r="15.915" cx="21" cy="21" fill="none" stroke="${c}" stroke-width="7" stroke-dasharray="${Math.max(0,share-.6)} ${100-Math.max(0,share-.6)}" stroke-dashoffset="${25-at}"/>`;at+=share;
+    const key=el("i");key.style.background=c;legend.append(add(el("div"),key,el("span",name),el("span",`${fmt(v)} · ${fmt(share)}%`)))});
+  wrap.innerHTML=`<svg viewBox="0 0 42 42" role="img">${arcs}</svg>`;box.append(add(wrap,legend));
+}
+function line(box,rows,forecast=[]){
+  const data=[...rows,...forecast];
+  if(!data.length){box.append(el("div","No records in this period.","mut"));return}
+  const draw=()=>{
+    const W=Math.max(260,box.clientWidth||500),H=200,L=52,vals=data.map(d=>d[1]);
+    const top=Math.max(...vals)*1.08||1, low=forecast.length?Math.min(...vals)*.85:0;
+    const x=i=>L+(data.length<2?0:i*(W-L-8)/(data.length-1)),y=v=>H-22-(v-low)/(top-low||1)*(H-32);
+    const path=(a,from)=>a.map((d,i)=>(i?"L":"M")+x(i+from).toFixed(1)+" "+y(d[1]).toFixed(1)).join("");
+    let g="";for(let k=0;k<=4;k++){const v=low+(top-low)*k/4;g+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v>=10000?fmt(v/1000)+"k":fmt(v,v<10?1:0)}</text>`}
+    const step=Math.max(1,Math.ceil(data.length/(W/80)));
+    for(let i=0;i<data.length;i+=step){const d=String(data[i][0]);g+=`<text x="${x(i)}" y="${H-4}" text-anchor="middle">${d.length===7?d:d.slice(5)}</text>`}
+    let body=`<path d="${path(rows,0)}" fill="none" style="stroke:var(--blue)" stroke-width="2.3"/>`;
+    if(forecast.length)body+=`<path d="${path([rows[rows.length-1],...forecast],rows.length-1)}" fill="none" style="stroke:var(--warn)" stroke-width="2.3" stroke-dasharray="6 4"/>`;
+    else body=`<path d="${path(rows,0)}L${x(data.length-1)} ${y(0)}L${L} ${y(0)}Z" style="fill:var(--blue)" opacity=".18"/>`+body;
+    box.innerHTML=`<svg viewBox="0 0 ${W} ${H}" font-size="11">${g}${body}<circle r="4.5" style="fill:var(--cyan)" opacity="0"/></svg>`;
+    const svg=box.firstChild,pt=svg.querySelector("circle");
+    svg.onpointermove=e=>{const r=svg.getBoundingClientRect(),i=Math.max(0,Math.min(data.length-1,Math.round(((e.clientX-r.left)*W/r.width-L)/(W-L-8)*(data.length-1))));
+      pt.setAttribute("cx",x(i));pt.setAttribute("cy",y(data[i][1]));pt.setAttribute("opacity",1);
+      const t=$("tip");t.textContent=`${data[i][0]}: ${fmt(data[i][1],2)}${i>=rows.length?" (forecast)":""}`;t.style.cssText=`display:block;left:${Math.max(4,Math.min(e.clientX+12,innerWidth-190))}px;top:${e.clientY-36}px`};
+    svg.onpointerleave=()=>{$("tip").style.display="none";pt.setAttribute("opacity",0)};
+  };
+  box.draw=draw;requestAnimationFrame(draw);
+}
+function chartCard(c){
+  const box=el("div"),card=add(el("section",null,"card"),el("h2",c.title),box);
+  if(!c.rows.length)box.append(el("div","No records in this period.","mut"));
+  else if(c.kind==="line")line(box,c.rows);else if(c.kind==="donut")donut(box,c.rows);else bars(box,c.rows);
+  return card;
+}
+function kpiCard(k){
+  const c=el(k.drill==null?"div":"button",null,"card kpi");
+  add(c,el("span",k.label,"mut"),el("b",show(k.value,k.unit)));
+  if(k.target!=null&&k.value!=null){const ok=k.good==="hi"?k.value>=k.target:k.value<=k.target;
+    c.append(el("div",`${ok?"✓ On target":"▲ Off target"} (${k.good==="hi"?"min":"max"} ${show(k.target,k.unit)})`,"mut "+(ok?"ok":"bad")))}
+  if(k.previous!=null&&k.value!=null&&k.previous!==0){const ch=(k.value-k.previous)/Math.abs(k.previous)*100;
+    c.append(el("div",`${ch>0?"↑":ch<0?"↓":"→"} ${fmt(Math.abs(ch),1)}% vs previous period`,"mut"))}
+  if(k.drill!=null){c.append(el("div","View records ›","mut"));c.onclick=()=>drill(k.drill)}
+  return c;
+}
+async function drill(i){
+  try{const d=await api(`/api/drill/${current}/${i}?days=${$("days").value}`);
+    $("dtitle").textContent=d.title;const b=el("button","Download CSV","small");b.onclick=()=>csv(d.title,d.columns,d.rows);
+    $("dbody").replaceChildren(el("div",`${d.rows.length} record(s) shown (100 maximum).`,"mut"),grid(d.columns,d.rows),b);$("drill").showModal();
+  }catch(e){alert(e.message)}
+}
+function newAction(values){const f=$("aform");f.reset();for(const [k,v] of Object.entries(values))f.elements[k].value=v;$("editor").showModal()}
+function alertList(alerts){
+  const card=add(el("section",null,"card grid"),el("h2",`Priority management alerts (${alerts.length})`));
+  const rank={Critical:"bad",High:"warn",Moderate:"",Low:"mut"};
+  for(const a of alerts){const name=modules.find(m=>m.id===a.module)?.name||a.module;
+    const link=el("a",a.title);link.href="#"+a.module;link.style.color="inherit";
+    const b=el("button","Create action","small");b.onclick=()=>newAction({problem:a.title,department:name,action:a.action});
+    card.append(add(el("div",null,"alert"),el("span",(a.severity==="Low"?"● ":"▲ ")+a.severity,"sev "+rank[a.severity]),add(el("div"),link,el("div",`${name} · ${a.action}`,"mut")),b))}
+  return card;
+}
+async function renderModule(id,mine){
+  const d=await api(`/api/module/${id}?days=${$("days").value}`);if(mine!==ticket)return;
+  const page=$("page"),charts=el("div",null,"grid two");page.replaceChildren();
+  if(d.stale.length)page.append(el("div",`⚠ Delayed data feed: ${d.stale.join(", ")}. Related figures may be out of date.`,"card grid warn"));
+  page.append(add(el("section",null,"grid kpis"),...d.kpis.map(kpiCard)));
+  if(d.alerts)page.append(alertList(d.alerts));
+  d.charts.forEach(c=>charts.append(chartCard(c)));page.append(charts);
+  if(d.charts.some(c=>c.kind==="line"))page.append(el("div","Today is still in progress, so the last point on daily charts is partial.","mut grid"));
+  d.tables.forEach(t=>page.append(tableCard(t.title,t.columns,t.rows)));
+}
+async function renderPredict(mine){
+  const d=await api("/api/predict");if(mine!==ticket)return;
+  const page=$("page"),charts=el("div",null,"grid two");
+  page.replaceChildren(el("div","Statistical estimates for planning, not clinical diagnoses. Method: same-weekday average of the last 8 weeks, adjusted for the recent trend. Dashed line = forecast from today.","card grid mut"));
+  for(const c of d.charts){const box=el("div");charts.append(add(el("section",null,"card"),el("h2",c.title),box,el("div",`Average error when tested on the last 14 days: ${c.error}%`,"mut")));line(box,c.past,c.future)}
+  page.append(charts);
+  const input=el("input");input.type="number";input.value=15;input.min=0;input.max=200;input.setAttribute("aria-label","Extra patients");input.style.width="90px";
+  const out=el("div"),calc=()=>{const n=+input.value||0,free=d.free_beds,short=n-free-d.ready_to_leave;
+    out.textContent=n<=free?`Yes. ${free} beds are free, reserved or being cleaned, before any discharges.`:short<=0?`Only with discharges: ${n-free} of the ${d.ready_to_leave} patients fit to leave must go home first.`:`No. Short by ${short} bed(s), even after discharging everyone fit to leave.`;
+    out.className=n<=free?"ok":short<=0?"warn":"bad"};
+  input.oninput=calc;calc();
+  page.append(add(el("section",null,"card grid"),el("h2","What if more patients arrive tomorrow?"),add(el("div",null,"row"),el("span","Extra admissions:"),input),out,el("div","A simple count that ignores ward type and bed suitability.","mut")));
+  page.append(tableCard("Inpatients to review for readmission or long stay (points score)",["Patient","Ward","Diagnosis","Days in","Score","Contributing factors"],d.risk));
+  page.append(tableCard("Unusual changes: last 7 days against the previous 12 weeks",["Measure","Last 7 days","Weekly average","Z-score","Finding"],d.anomalies));
+  page.append(tableCard("Medicines likely to run out within 30 days",["Medicine","Stock","Days left"],d.stock));
+}
+async function renderActions(mine){
+  const list=await api("/api/actions");if(mine!==ticket)return;
+  const page=$("page"),add_=el("button","+ New action","go");add_.onclick=()=>newAction({});
+  const card=add(el("section",null,"card grid"),add(el("div",null,"row"),el("h2","Management action tracker"),add_),el("div","Create actions here or from alerts on the Executive Overview. In this free demo they are cleared when the server restarts.","mut"));
+  if(!list.length)card.append(el("div","No actions yet.","mut"));
+  for(const a of list){const status=el("select"),outcome=el("input"),save=el("button","Save","small");
+    ["Open","In progress","Resolved"].forEach(s=>status.add(new Option(s)));status.value=a.status;outcome.value=a.outcome||"";outcome.placeholder="Outcome and evidence";
+    status.setAttribute("aria-label","Status");
+    save.onclick=async()=>{try{await api("/api/actions",{id:a.id,status:status.value,outcome:outcome.value});render()}catch(e){alert(e.message)}};
+    const late=a.status!=="Resolved"&&a.deadline&&a.deadline<new Date().toLocaleDateString("en-CA");
+    card.append(add(el("div",null,"alert"),el("span",late?"▲ Overdue":a.status,"sev "+(late?"bad":a.status==="Resolved"?"ok":"")),
+      add(el("div"),el("div",a.problem),el("div",[a.department,a.officer,a.action,a.deadline&&"due "+a.deadline,"opened "+a.created].filter(Boolean).join(" · "),"mut")),add(el("div",null,"row"),status,outcome,save)))}
+  page.replaceChildren(card);
+}
+const EXTRA=[{id:"predict",group:"Intelligence",name:"Predictive Centre",questions:["What are the five most urgent management problems today?","Which medicines will run out soonest?"]},
+ {id:"actions",group:"Intelligence",name:"Action Centre",questions:["What are the five most urgent management problems today?"]}];
+function buildNav(){
+  const nav=$("nav");nav.replaceChildren(el("div","✚ Command Centre","brand"));let group="";
+  for(const m of [...modules].sort((a,b)=>["Command","Intelligence","Patient care","Safety","Services","Money","Resources","Governance"].indexOf(a.group)-["Command","Intelligence","Patient care","Safety","Services","Money","Resources","Governance"].indexOf(b.group))){
+    if(m.group!==group){group=m.group;nav.append(el("h3",group))}
+    const a=el("a",m.name);a.href="#"+m.id;a.dataset.id=m.id;nav.append(a)}
+}
+async function render(){
+  const m=modules.find(x=>x.id===location.hash.slice(1))||modules[0];if(!m)return;
+  current=m.id;const mine=++ticket;
+  $("title").textContent=m.name;
+  document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.id===m.id));$("nav").classList.remove("open");
+  $("chips").replaceChildren(...m.questions.map(text=>{const b=el("button",text);b.type="button";b.onclick=()=>{$("q").value=text;$("form").requestSubmit()};return b}));
+  $("page").replaceChildren(el("div","Loading...","card mut"));
+  try{await(m.id==="predict"?renderPredict(mine):m.id==="actions"?renderActions(mine):renderModule(m.id,mine))}
+  catch(e){if(mine===ticket)$("page").replaceChildren(el("div",e.message,"card bad"))}
+}
+async function start(){
+  modules=[...await api("/api/modules"),...EXTRA];buildNav();showUsage(await api("/api/usage"));$("gate").style.display="none";$("answer").textContent="";$("pw").value="";$("gerr").textContent="";await render();
 }
 $("form").onsubmit=async e=>{
-  e.preventDefault(); const question=$("q").value.trim(); if(!question)return;
-  $("send").disabled=true; $("check").hidden=true; $("answer").textContent="Checking the records...";
-  try{
-    const {result,usage}=await api("/api/ask",{method:"POST",body:JSON.stringify({question})});
-    $("answer").textContent=result.answer; showUsage(usage);
-    if(result.sql){
-      $("check").hidden=false; $("sql").textContent=result.sql; const t=el("table");
-      for(const [i,row] of [result.columns||[],...(result.rows||[])].entries()){const tr=el("tr"); row.forEach(v=>tr.append(el(i?"td":"th",v==null?"-":v))); t.append(tr)}
-      $("rows").replaceChildren(t); if(result.truncated)$("rows").append(el("div","Only the first 50 rows were used.","mut"));
-    }
-  }catch(err){$("answer").textContent=err.message}
+  e.preventDefault();const question=$("q").value.trim();if(!question)return;
+  $("send").disabled=true;$("check").hidden=true;$("answer").textContent="Checking the records...";
+  try{const {result,usage}=await api("/api/ask",{question});$("answer").textContent=result.answer;showUsage(usage);
+    if(result.queries.length){$("check").hidden=false;$("evidence").replaceChildren();
+      for(const r of result.queries){$("evidence").append(el("pre",r.sql),grid(r.columns,r.rows));if(r.truncated)$("evidence").append(el("div","Only the first 30 rows were used.","mut"))}}
+  }catch(err){$("answer").textContent=err.message;api("/api/usage").then(showUsage).catch(()=>{})}
   $("send").disabled=false;
 };
-for(const text of ["Which department had the most admissions last month?","What is the average ER wait by triage level?","How much billing is still pending?"]){
-  const b=el("button",text); b.type="button"; b.onclick=()=>{$("q").value=text;$("form").requestSubmit()}; $("chips").append(b)}
-const refresh=()=>load().catch(e=>{$("answer").textContent=e.message});
-$("login").onsubmit=e=>{e.preventDefault(); password=$("pw").value; load().catch(err=>{$("gerr").textContent=err.message})};
+$("aform").onsubmit=async e=>{e.preventDefault();try{await api("/api/actions",Object.fromEntries(new FormData(e.target)));$("editor").close();location.hash==="#actions"?render():location.hash="actions"}catch(err){alert(err.message)}};
+$("acancel").onclick=()=>$("editor").close();$("dclose").onclick=()=>$("drill").close();
+$("menu").onclick=()=>$("nav").classList.toggle("open");$("print").onclick=()=>print();
 $("theme").value=document.documentElement.dataset.theme||"midnight";
-$("theme").onchange=()=>{document.documentElement.dataset.theme=$("theme").value; try{localStorage.setItem("theme",$("theme").value)}catch(e){}};
-$("days").onchange=$("dept").onchange=refresh;
-addEventListener("resize",()=>daily.length&&trend());
-refresh();
+$("theme").onchange=()=>{document.documentElement.dataset.theme=$("theme").value;try{localStorage.setItem("theme",$("theme").value)}catch(e){}};
+$("days").onchange=render;addEventListener("hashchange",()=>{render();scrollTo(0,0)});
+let timer;addEventListener("resize",()=>{clearTimeout(timer);timer=setTimeout(()=>document.querySelectorAll("#page div").forEach(d=>d.draw&&d.draw()),150)});
+$("login").onsubmit=e=>{e.preventDefault();password=$("pw").value;start().catch(err=>{$("gerr").textContent=err.message})};
+start().catch(e=>{$("answer").textContent=e.message});
 </script>
 </body>
 </html>

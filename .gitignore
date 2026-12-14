@@ -2,3 +2,4 @@ hospital.db
 hospital.tmp
 __pycache__/
 .env
+actions.db

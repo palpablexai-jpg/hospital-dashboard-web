@@ -1,21 +1,41 @@
-"""Plain-English question -> SQL (written by the LLM) -> read-only run -> plain-English answer."""
+"""Question -> pick the tables -> SQL (up to 3 queries) -> read-only run -> plain-English answer.
+
+Choosing tables first keeps each request small enough for Groq's free tier.
+"""
 import json
+import re
 import sqlite3
 import time
 from datetime import datetime
 
 MODEL = "openai/gpt-oss-120b"
-MAX_ROWS = 50  # keeps requests small enough for the free tier
+MAX_ROWS = 30
+MAX_TABLES = 6
 
-SCHEMA_NOTES = """SQLite database of one hospital. Dates are text 'YYYY-MM-DD HH:MM:SS'.
-departments(id, name, beds)  -- names: Emergency, General Medicine, Surgery, Paediatrics, Maternity, Cardiology, Orthopaedics, ICU
-patients(id, gender 'Female'|'Male', age)
-admissions(id, patient_id, department_id, admitted_at, discharged_at NULL if still in hospital,
-           admission_type 'Emergency'|'Elective', outcome 'Recovered'|'Referred'|'Died'|NULL)
-appointments(id, patient_id, department_id, scheduled_at, status 'Completed'|'No-show'|'Cancelled'|'Scheduled')
-er_visits(id, patient_id, arrived_at, triage_level 1(most urgent)-5, wait_minutes, admitted 0|1)
-billing(id, patient_id, department_id, billed_at, amount, payment_status 'Paid'|'Pending'|'Insurance claim')
-Occupied beds now = admissions with discharged_at IS NULL."""
+CATALOG = {
+    "wards": "ward names, specialty, bed numbers", "beds": "status of every bed right now",
+    "patients": "age, sex, area, record completeness", "staff": "all employees, role, licence, training, leavers",
+    "shifts": "nurses required vs present and overtime per ward shift", "admissions": "inpatient stays, diagnosis, discharge delay, outcome, readmission, documentation",
+    "ed_visits": "emergency department", "opd_visits": "outpatient clinic appointments and waiting",
+    "surgeries": "operations, theatres, cancellations, surgical outcomes", "anc_visits": "antenatal clinic",
+    "deliveries": "births, caesarean, maternal and newborn outcomes", "incidents": "patient safety incidents",
+    "infections": "hospital-acquired infections", "ipc_audits": "hand hygiene, PPE, cleaning, sterilisation audits",
+    "lab_tests": "laboratory requests, turnaround, critical results", "imaging": "radiology studies and report times",
+    "prescriptions": "medicines prescribed and dispensed, antibiotics", "drug_stock": "medicine stock and expiry",
+    "supplies": "consumable stock and expiry", "equipment": "biomedical equipment register, status, maintenance and calibration dates",
+    "work_orders": "biomedical repairs, preventive maintenance, downtime, cost", "facility_daily": "electricity, water, generator, oxygen, laundry, meals, waste",
+    "facility_requests": "building maintenance requests", "ambulance_trips": "ambulance calls and response times",
+    "bills": "charges, payer, payment status (revenue)", "claims": "insurance claims, approvals, rejections, payment",
+    "expenses": "monthly spending and budget by category", "unbilled_services": "revenue leakage found",
+    "feedback": "patient satisfaction scores", "complaints": "patient complaints",
+    "data_feeds": "data synchronisation status", "alerts": "today's urgent management problems with severity and recommended action",
+}
+
+NOTES = """Dates are text 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM:SS'. NULL closed_at/resolved_at means still open.
+Current inpatients: admissions.discharged_at IS NULL. discharge_ready_at = fit to leave. Length of stay = julianday(discharged_at)-julianday(admitted_at).
+Occupancy = beds with status 'Occupied' / all beds (200). Revenue = SUM(bills.amount). Booleans are 0/1.
+Claim rejection rate = Rejected / (Paid+Approved+Rejected). Lab turnaround comparisons should exclude 'Blood culture'.
+work_orders.equipment_id joins equipment.id."""
 
 ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
@@ -37,9 +57,26 @@ def run_query(db_path, sql, max_rows=MAX_ROWS, seconds=5):
         con.close()
 
 
-def _chat(client, system, user, usage):
+def describe(db_path, tables):
+    """Columns of the chosen tables, with the allowed values of short category columns."""
+    con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    lines = []
+    for table in tables:
+        columns = []
+        for _, name, kind, *_ in con.execute(f"PRAGMA table_info({table})"):
+            if kind == "TEXT" and not re.search(r"(_at|_on|_due|date|day|month|bed_no|asset_tag|sync|title|detail|action)$", name):
+                values = [v for v, in con.execute(f"SELECT DISTINCT {name} FROM (SELECT {name} FROM {table} LIMIT 4000) WHERE {name} IS NOT NULL LIMIT 21")]
+                if 0 < len(values) <= 20:
+                    name += " (" + " | ".join(values) + ")"
+            columns.append(name)
+        lines.append(f"{table}: {', '.join(columns)}")
+    con.close()
+    return "\n".join(lines)
+
+
+def _chat(client, system, user, usage, limit=900):
     raw = client.chat.completions.with_raw_response.create(
-        model=MODEL, temperature=0, reasoning_effort="low", max_completion_tokens=1500,
+        model=MODEL, temperature=0, reasoning_effort="low", max_completion_tokens=limit,
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
     reply = raw.parse()
     usage["used"] = usage.get("used", 0) + reply.usage.total_tokens
@@ -48,40 +85,69 @@ def _chat(client, system, user, usage):
     return (reply.choices[0].message.content or "").strip()
 
 
-def _extract_sql(text):
+def _queries(text):
+    """Accept a JSON array of SQL strings, or a bare/fenced query."""
+    match = re.search(r"\[\s*\".*\"\s*\]", text, re.S)
+    if match:
+        try:
+            found = json.loads(match.group(0), strict=False)
+            return [q.strip().rstrip(";") for q in found if q.strip()][:3]
+        except (json.JSONDecodeError, AttributeError):
+            pass
     if "```" in text:
-        text = text.split("```")[1]
-        if text.lower().startswith("sql"):
-            text = text[3:]
-    return text.strip().rstrip(";").strip()
+        text = re.sub(r"^(sql|json)", "", text.split("```")[1], flags=re.I)
+    text = text.strip().rstrip(";")
+    return [text] if re.match(r"(?i)\s*(select|with)\b", text) else []
+
+
+NO_ANSWER = "The hospital records here can't answer that question."
 
 
 def ask(client, db_path, question, usage=None):
     usage = {} if usage is None else usage
     now = datetime.now().strftime("%Y-%m-%d %H:%M (%A)")
-    system = (f"You write SQLite queries.\n{SCHEMA_NOTES}\nThe current date and time is {now}.\n"
-              "Reply with ONE SELECT query and nothing else. Use clear column names and aggregate "
-              f"where possible; at most {MAX_ROWS} rows. If the database cannot answer the question, "
-              "reply exactly CANNOT_ANSWER.")
-    sql = _extract_sql(_chat(client, system, question, usage))
-    if "CANNOT_ANSWER" in sql or not sql:
-        return {"answer": "The hospital records here can't answer that question.", "sql": None}
-    try:
-        columns, rows, truncated = run_query(db_path, sql)
-    except sqlite3.Error as first_error:
-        # One retry, showing the model what went wrong.
-        sql = _extract_sql(_chat(client, system,
-                                 f"{question}\n\nThis query failed:\n{sql}\nError: {first_error}\nFix it.", usage))
-        try:
-            columns, rows, truncated = run_query(db_path, sql)
-        except sqlite3.Error as error:
-            return {"answer": f"I couldn't run a safe query for that. Try rewording it. ({error})", "sql": sql}
-    answer = _chat(
-        client,
-        "You brief a hospital administrator. Answer in 1-4 plain sentences using ONLY the query result. "
-        "State the period or filter the query used. If the result is empty, say no matching records were found. "
-        "Never invent numbers.",
-        f"Question: {question}\nQuery: {sql}\nResult columns: {columns}\n"
-        f"Rows{' (cut off, there are more)' if truncated else ''}: {json.dumps(rows, default=str)}",
-        usage)
-    return {"answer": answer, "sql": sql, "columns": columns, "rows": rows, "truncated": truncated}
+
+    catalog = "\n".join(f"{t}: {d}" for t, d in CATALOG.items())
+    picked = _chat(client, f"Hospital database tables:\n{catalog}\nReply with ONLY the names of the tables needed to answer "
+                   f"the question, comma separated, at most {MAX_TABLES}. Reply NONE if no table is relevant.", question, usage, 600)
+    tables = [t for t in re.findall(r"[a-z_]+", picked.lower()) if t in CATALOG]
+    tables = list(dict.fromkeys(tables))[:MAX_TABLES]
+    if not tables:
+        return {"answer": NO_ANSWER, "queries": []}
+
+    system = (f"You write SQLite queries for a 200-bed hospital.\n{describe(db_path, tables)}\n{NOTES}\nNow: {now}.\n"
+              "Reply with ONLY a JSON array of 1 to 3 SELECT query strings. Use one query for a simple question; use up to "
+              "three for 'why' or comparison questions (for example compare the last 90 days with earlier months). "
+              f"Aggregate, use clear column names, at most {MAX_ROWS} rows each. If the data cannot answer, reply CANNOT_ANSWER.")
+    reply = _chat(client, system, question, usage)
+    queries = _queries(reply)
+    if "CANNOT_ANSWER" in reply or not queries:
+        return {"answer": NO_ANSWER, "queries": []}
+
+    def run_all(items):
+        results, errors = [], []
+        for sql in items:
+            try:
+                columns, rows, truncated = run_query(db_path, sql)
+                results.append({"sql": sql, "columns": columns, "rows": rows, "truncated": truncated})
+            except sqlite3.Error as error:
+                errors.append(f"{sql}\nError: {error}")
+        return results, errors
+
+    results, errors = run_all(queries)
+    if not results:  # one retry, showing the model what went wrong
+        queries = _queries(_chat(client, system, f"{question}\n\nThese failed:\n" + "\n".join(errors) + "\nFix them.", usage))
+        results, errors = run_all(queries)
+    if not results:
+        return {"answer": "I couldn't run a safe query for that. Try rewording it.", "queries": []}
+
+    evidence = "\n\n".join(f"Query: {r['sql']}\nColumns: {r['columns']}\nRows{' (cut off)' if r['truncated'] else ''}: "
+                           f"{json.dumps(r['rows'], default=str)[:2500]}" for r in results)
+    answer = _chat(client,
+                   "You brief a hospital administrator. Use ONLY the query results; never invent numbers or causes. "
+                   "Give the direct answer first, in plain text without markdown tables, at most 120 words, and state the "
+                   "period used. For 'why' questions, separate what the figures show from possible explanations to check. "
+                   "If suggesting an action, make it operational, never a clinical decision about a patient. "
+                   "If results are empty, say no matching records were found.",
+                   f"Question: {question}\n\n{evidence}", usage)
+    return {"answer": answer.replace("**", ""), "queries": results, "tables": tables}

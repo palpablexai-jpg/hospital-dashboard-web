@@ -1,10 +1,11 @@
-"""Small back end: serves the HTML page, reads the database and keeps the Groq key private."""
+"""Back end: serves the page, reads the hospital database and keeps the Groq key private."""
 import hmac
 import os
 import sqlite3
 import threading
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from pathlib import Path
 from urllib.parse import unquote
 
 import groq
@@ -12,15 +13,20 @@ from flask import Flask, jsonify, request, send_from_directory
 
 import database
 from ask import MODEL, ask
+from insights import predictions
+from modules import MODULES
 
 DAILY_TOKENS = int(os.environ.get("DAILY_TOKENS", 200_000))  # check yours at console.groq.com
+ACTIONS_DB = Path(__file__).with_name("actions.db")
+BY_ID = {m["id"]: m for m in MODULES}
+STATUSES = ["Open", "In progress", "Resolved"]
 app = Flask(__name__, static_folder="static")
 lock = threading.Lock()
 usage = {}
 
 
 def fresh_database():
-    """Build the made-up data, and rebuild it daily so the demo stays current."""
+    """Build the simulated records, and rebuild daily so the demo stays current."""
     db = database.DB_PATH
     with lock:
         if not db.exists() or date.fromtimestamp(db.stat().st_mtime) != date.today():
@@ -28,6 +34,10 @@ def fresh_database():
             database.build(temp)
             os.replace(temp, db)
     return db
+
+
+def records():
+    return sqlite3.connect(f"file:{fresh_database()}?mode=ro", uri=True)
 
 
 def today_usage():
@@ -42,8 +52,7 @@ def usage_summary():
     h = u["headers"]
     return {"model": u["model"] or MODEL, "confirmed": bool(u["model"]), "allowance": DAILY_TOKENS,
             "used": u["used"], "remaining": max(DAILY_TOKENS - u["used"], 0),
-            "minute_left": h.get("x-ratelimit-remaining-tokens"),
-            "minute_limit": h.get("x-ratelimit-limit-tokens"),
+            "minute_left": h.get("x-ratelimit-remaining-tokens"), "minute_limit": h.get("x-ratelimit-limit-tokens"),
             "requests_left": h.get("x-ratelimit-remaining-requests")}
 
 
@@ -67,40 +76,107 @@ def get_usage():
     return jsonify(usage_summary())
 
 
-@app.get("/api/overview")
-def overview():
+def period():
     days = min(max(request.args.get("days", 30, int), 1), 365)
-    dept = request.args.get("department", 0, int)
-    con = sqlite3.connect(fresh_database())
-    rows = lambda sql, p=(): con.execute(sql, p).fetchall()
-    one = lambda sql, p=(): rows(sql, p)[0][0]
-    start = str(date.today() - timedelta(days=days - 1))
-    only = "AND department_id = ?" if dept else ""
-    extra = (dept,) if dept else ()
-    span = (start,) + extra
-    occupancy = rows("""SELECT d.name, COUNT(a.id), d.beds FROM departments d
-        LEFT JOIN admissions a ON a.department_id = d.id AND a.discharged_at IS NULL
-        WHERE ? IN (0, d.id) GROUP BY d.id ORDER BY 1.0 * COUNT(a.id) / d.beds DESC""", (dept,))
-    visits, wait = rows("SELECT COUNT(*), AVG(wait_minutes) FROM er_visits WHERE arrived_at >= ?", (start,))[0]
-    daily = dict(rows(f"SELECT date(admitted_at), COUNT(*) FROM admissions WHERE admitted_at >= ? {only} GROUP BY 1", span))
-    result = {
-        "departments": rows("SELECT id, name FROM departments ORDER BY id"),
-        "admissions": one(f"SELECT COUNT(*) FROM admissions WHERE admitted_at >= ? {only}", span),
-        "discharges": one(f"SELECT COUNT(*) FROM admissions WHERE discharged_at >= ? {only}", span),
-        "billed": one(f"SELECT COALESCE(SUM(amount),0) FROM billing WHERE billed_at >= ? {only}", span),
-        "er_visits": visits, "er_wait": wait,
-        "occupied": sum(r[1] for r in occupancy), "beds": sum(r[2] for r in occupancy),
-        "occupancy": occupancy,
-        "daily": [[d, daily.get(d, 0)] for d in
-                  (str(date.today() - timedelta(days=i)) for i in range(days - 1, -1, -1))],
-        "by_department": rows(f"""SELECT d.name, COUNT(*) FROM admissions a JOIN departments d ON d.id = a.department_id
-            WHERE admitted_at >= ? {only} GROUP BY 1 ORDER BY 2 DESC""", span),
-        # Up to the end of today, so future bookings are not counted.
-        "appointments": rows(f"""SELECT status, COUNT(*) FROM appointments WHERE scheduled_at >= ?
-            AND scheduled_at < date('{date.today()}', '+1 day') {only} GROUP BY 1 ORDER BY 2 DESC""", span),
-    }
+    start = date.today() - timedelta(days=days - 1)
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return days, {"start": str(start), "end": now, "now": now}, \
+        {"start": str(start - timedelta(days=days)), "end": str(start), "now": now}
+
+
+@app.get("/api/modules")
+def module_list():
+    fresh_database()
+    return jsonify([{k: m[k] for k in ("id", "group", "name", "questions")} for m in MODULES])
+
+
+@app.get("/api/module/<module_id>")
+def module(module_id):
+    m = BY_ID.get(module_id)
+    if not m:
+        return jsonify(error="Unknown page."), 404
+    days, now, before = period()
+    con = records()
+    value = lambda sql, p: con.execute(sql, p).fetchone()[0]
+
+    def table(sql):
+        cur = con.execute(sql, now)
+        return {"columns": [c[0] for c in cur.description], "rows": cur.fetchall()}
+
+    kpis = []
+    for i, k in enumerate(m["kpis"]):
+        compare = ":start" in k["sql"] and days <= 180  # there is only one year of history
+        kpis.append({"label": k["label"], "unit": k["unit"], "target": k["target"], "good": k["good"],
+                     "value": value(k["sql"], now), "previous": value(k["sql"], before) if compare else None,
+                     "drill": i if k["drill"] else None})
+    result = {"kpis": kpis,
+              "charts": [{"title": c["title"], "kind": c["kind"], "rows": con.execute(c["sql"], now).fetchall()} for c in m["charts"]],
+              "tables": [{"title": t["title"], **table(t["sql"])} for t in m["tables"]],
+              "stale": [r[0] for r in con.execute("SELECT source FROM data_feeds WHERE status<>'OK'")]}
+    if module_id == "overview":
+        result["alerts"] = [dict(zip(("severity", "module", "title", "detail", "action"), r))
+                            for r in con.execute("SELECT * FROM alerts")]
     con.close()
     return jsonify(result)
+
+
+@app.get("/api/drill/<module_id>/<int:index>")
+def drill(module_id, index):
+    m = BY_ID.get(module_id)
+    if not m or index >= len(m["kpis"]) or not m["kpis"][index]["drill"]:
+        return jsonify(error="No records for this figure."), 404
+    con = records()
+    cur = con.execute(m["kpis"][index]["drill"], period()[1])
+    result = {"title": m["kpis"][index]["label"], "columns": [c[0] for c in cur.description], "rows": cur.fetchall()}
+    con.close()
+    return jsonify(result)
+
+
+@app.get("/api/predict")
+def predict():
+    con = records()
+    result = predictions(con, datetime.now())
+    con.close()
+    return jsonify(result)
+
+
+def actions_db():
+    con = sqlite3.connect(ACTIONS_DB)
+    con.execute("""CREATE TABLE IF NOT EXISTS actions(id INTEGER PRIMARY KEY, created TEXT, problem TEXT, department TEXT,
+        officer TEXT, action TEXT, deadline TEXT, status TEXT, outcome TEXT, resolved TEXT)""")
+    con.row_factory = sqlite3.Row
+    return con
+
+
+@app.get("/api/actions")
+def list_actions():
+    con = actions_db()
+    found = [dict(r) for r in con.execute("SELECT * FROM actions ORDER BY status='Resolved', deadline, id DESC")]
+    con.close()
+    return jsonify(found)
+
+
+@app.post("/api/actions")
+def save_action():
+    data = request.get_json(silent=True) or {}
+    text = lambda key: str(data.get(key) or "").strip()[:300]
+    status = text("status") if text("status") in STATUSES else "Open"
+    resolved = str(date.today()) if status == "Resolved" else None
+    con = actions_db()
+    with con:
+        if isinstance(data.get("id"), int):
+            con.execute("UPDATE actions SET status=?, outcome=?, resolved=? WHERE id=?",
+                        (status, text("outcome"), resolved, data["id"]))
+        elif not text("problem"):
+            return jsonify(error="Describe the problem."), 400
+        elif con.execute("SELECT COUNT(*) FROM actions").fetchone()[0] >= 500:
+            return jsonify(error="The demo action list is full."), 400
+        else:
+            con.execute("INSERT INTO actions VALUES (NULL,?,?,?,?,?,?,?,?,?)",
+                        (str(date.today()), text("problem"), text("department"), text("officer"), text("action"),
+                         text("deadline"), status, "", resolved))
+    con.close()
+    return jsonify(ok=True)
 
 
 @app.post("/api/ask")
@@ -112,7 +188,8 @@ def question():
     if not key:
         return jsonify(error="The server has no GROQ_API_KEY set."), 500
     try:
-        result = ask(groq.Groq(api_key=key), fresh_database(), text, today_usage())
+        client = groq.Groq(api_key=key, timeout=25, max_retries=1)
+        result = ask(client, fresh_database(), text, today_usage())
     except groq.AuthenticationError:
         return jsonify(error="Groq rejected the API key on the server."), 502
     except groq.RateLimitError:
@@ -122,6 +199,9 @@ def question():
         return jsonify(error="Groq could not answer just now. Please try again."), 502
     return jsonify(result=result, usage=usage_summary())
 
+
+# Prepare the records as soon as the server starts, so the first visitor waits less.
+threading.Thread(target=fresh_database, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(port=int(os.environ.get("PORT", 8000)))

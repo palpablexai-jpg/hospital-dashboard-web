@@ -136,7 +136,7 @@ async function api(path,body){
   const r=await fetch(path,{method:body?"POST":"GET",body:body&&JSON.stringify(body),headers:{"Content-Type":"application/json","X-Password":encodeURIComponent(password)}});
   const data=await r.json().catch(()=>({error:"The server did not respond properly."}));
   if(r.status===401){$("gate").style.display="grid";throw new Error(data.error)}
-  if(!r.ok)throw new Error(data.error||"Something went wrong.");
+  if(!r.ok){const err=new Error(data.error||"Something went wrong.");err.preparing=!!data.preparing;throw err}
   return data;
 }
 function showUsage(u){
@@ -311,8 +311,15 @@ $("theme").value=document.documentElement.dataset.theme||"midnight";
 $("theme").onchange=()=>{document.documentElement.dataset.theme=$("theme").value;try{localStorage.setItem("theme",$("theme").value)}catch(e){}};
 $("days").onchange=render;addEventListener("hashchange",()=>{render();scrollTo(0,0)});
 let timer;addEventListener("resize",()=>{clearTimeout(timer);timer=setTimeout(()=>document.querySelectorAll("#page div").forEach(d=>d.draw&&d.draw()),150)});
-$("login").onsubmit=e=>{e.preventDefault();password=$("pw").value;start().catch(err=>{$("gerr").textContent=err.message})};
-start().catch(e=>{$("answer").textContent=e.message});
+async function boot(){
+  try{await start()}
+  catch(e){
+    if(e.preparing){$("gerr").textContent=e.message;$("gate").style.display="grid";setTimeout(boot,5000)}
+    else throw e;
+  }
+}
+$("login").onsubmit=e=>{e.preventDefault();password=$("pw").value;$("gerr").textContent="Checking...";boot().catch(err=>{$("gerr").textContent=err.message})};
+boot().catch(()=>{});
 </script>
 </body>
 </html>

@@ -25,19 +25,69 @@ lock = threading.Lock()
 usage = {}
 
 
-def fresh_database():
-    """Build the simulated records, and rebuild daily so the demo stays current."""
+build_state = {"running": False, "started": None, "seconds": None, "error": None}
+
+
+class Preparing(Exception):
+    pass
+
+
+def is_fresh():
     db = database.DB_PATH
+    return db.exists() and date.fromtimestamp(db.stat().st_mtime) == date.today()
+
+
+def build_now():
+    """Build the simulated records (one build at a time) and swap them in."""
     with lock:
-        if not db.exists() or date.fromtimestamp(db.stat().st_mtime) != date.today():
-            temp = db.with_suffix(".tmp")
+        if is_fresh():
+            return
+        build_state.update(running=True, started=time.time(), error=None)
+        app.logger.warning("Building hospital records...")
+        try:
+            temp = database.DB_PATH.with_suffix(".tmp")
             database.build(temp)
-            os.replace(temp, db)
-    return db
+            os.replace(temp, database.DB_PATH)
+            build_state["seconds"] = round(time.time() - build_state["started"], 1)
+            app.logger.warning("Hospital records ready in %s s", build_state["seconds"])
+        except Exception as error:
+            build_state["error"] = repr(error)
+            app.logger.exception("Building hospital records failed")
+        finally:
+            build_state["running"] = False
+
+
+def fresh_database():
+    """Blocking version, used by tests."""
+    build_now()
+    return database.DB_PATH
+
+
+def ready_database():
+    """Never makes a visitor wait: serve what exists, rebuild in the background."""
+    if not is_fresh() and not build_state["running"]:
+        threading.Thread(target=build_now, daemon=True).start()
+    if not database.DB_PATH.exists():
+        raise Preparing()
+    return database.DB_PATH
 
 
 def records():
-    return sqlite3.connect(f"file:{fresh_database()}?mode=ro", uri=True)
+    return sqlite3.connect(f"file:{ready_database()}?mode=ro", uri=True)
+
+
+@app.errorhandler(Preparing)
+def preparing(_):
+    if build_state["error"]:
+        return jsonify(error="Building the hospital records failed: " + build_state["error"]), 500
+    return jsonify(error="Preparing the hospital records. The free server is slow, so this can take a few minutes. Retrying automatically...", preparing=True), 503
+
+
+@app.get("/status")
+def status():
+    return jsonify(ready=database.DB_PATH.exists(), building=build_state["running"], error=build_state["error"],
+                   build_seconds=build_state["seconds"],
+                   running_for=round(time.time() - build_state["started"]) if build_state["running"] else None)
 
 
 def today_usage():
@@ -86,7 +136,7 @@ def period():
 
 @app.get("/api/modules")
 def module_list():
-    fresh_database()
+    ready_database()
     return jsonify([{k: m[k] for k in ("id", "group", "name", "questions")} for m in MODULES])
 
 
@@ -189,7 +239,7 @@ def question():
         return jsonify(error="The server has no GROQ_API_KEY set."), 500
     try:
         client = groq.Groq(api_key=key, timeout=25, max_retries=1)
-        result = ask(client, fresh_database(), text, today_usage())
+        result = ask(client, ready_database(), text, today_usage())
     except groq.AuthenticationError:
         return jsonify(error="Groq rejected the API key on the server."), 502
     except groq.RateLimitError:
@@ -201,7 +251,7 @@ def question():
 
 
 # Prepare the records as soon as the server starts, so the first visitor waits less.
-threading.Thread(target=fresh_database, daemon=True).start()
+threading.Thread(target=build_now, daemon=True).start()
 
 if __name__ == "__main__":
     app.run(port=int(os.environ.get("PORT", 8000)))

@@ -3,7 +3,7 @@
 A few problems are planted on purpose (rising Medical Ward stay, slower laboratory,
 medicine shortages, broken equipment) so the dashboard has something to find.
 """
-VERSION = "6"
+VERSION = "7"
 
 import random
 import sqlite3

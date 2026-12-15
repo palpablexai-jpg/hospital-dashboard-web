@@ -127,7 +127,7 @@ dialog::backdrop{background:#0009}
 
 <script>
 const $=id=>document.getElementById(id);
-const PAGE_VERSION="6";
+const PAGE_VERSION="7";
 fetch("/status").then(r=>r.json()).then(d=>{
   const v=d.versions||{},all=[PAGE_VERSION,...Object.values(v)],same=all.every(x=>x===PAGE_VERSION);
   const text=same?`Version ${PAGE_VERSION} · all files match`:`⚠ Files from different versions: page ${PAGE_VERSION}, server ${v.server}, ask ${v.ask}, data ${v.data}, modules ${v.modules}, insights ${v.insights}. Upload the latest files.`;
@@ -305,6 +305,7 @@ $("form").onsubmit=async e=>{
   e.preventDefault();const question=$("q").value.trim();if(!question)return;
   $("send").disabled=true;$("check").hidden=true;$("answer").textContent="Checking the records...";
   try{const {result,usage}=await api("/api/ask",{question});$("answer").textContent=result.answer;showUsage(usage);
+    if(!result.queries.length&&result.why){$("check").hidden=false;$("evidence").replaceChildren(el("div","Tables considered: "+((result.tables||[]).join(", ")||"none"),"mut"),el("div",result.why,"mut"))}
     if(result.queries.length){$("check").hidden=false;$("evidence").replaceChildren();
       for(const r of result.queries){$("evidence").append(el("pre",r.sql),grid(r.columns,r.rows));if(r.truncated)$("evidence").append(el("div","Only the first 30 rows were used.","mut"))}}
   }catch(err){$("answer").textContent=err.message;api("/api/usage").then(showUsage).catch(()=>{})}

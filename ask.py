@@ -2,7 +2,7 @@
 
 Choosing tables first keeps each request small enough for Groq's free tier.
 """
-VERSION = "7"
+VERSION = "8"
 
 import json
 import re
@@ -41,6 +41,8 @@ Claim rejection rate = Rejected / (Paid+Approved+Rejected). Lab turnaround compa
 work_orders.equipment_id joins equipment.id.
 Urgent problems / priorities / what needs attention: read the alerts table, ordered Critical, High, Moderate, Low.
 Insurer names are in claims.insurer and the reason for a rejection is claims.rejection_reason.
+Equipment not working = equipment.status <> 'Functional' (that covers both 'Out of service' and 'Awaiting repair'); list them all, critical ones have critical=1.
+For 'which insurer rejects the most' give both the number of rejected claims and the rejection rate per insurer.
 Do not add date filters unless the question asks for a period; use the exact category values listed in brackets."""
 
 ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}

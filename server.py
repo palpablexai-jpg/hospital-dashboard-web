@@ -19,7 +19,7 @@ from ask import MODEL, ask, open_db
 from insights import predictions
 from modules import MODULES
 
-VERSION = "7"
+VERSION = "8"
 DAILY_TOKENS = int(os.environ.get("DAILY_TOKENS", 200_000))  # check yours at console.groq.com
 ACTIONS_DB = Path(__file__).with_name("actions.db")
 BY_ID = {m["id"]: m for m in MODULES}

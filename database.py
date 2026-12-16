@@ -3,7 +3,7 @@
 A few problems are planted on purpose (rising Medical Ward stay, slower laboratory,
 medicine shortages, broken equipment) so the dashboard has something to find.
 """
-VERSION = "10"
+VERSION = "11"
 
 import random
 import sqlite3
@@ -393,6 +393,8 @@ def build(path=DB_PATH, now=None, seed=42):
         con.execute(f"CREATE INDEX ix{n} ON {table}({column})")
     con.execute("ANALYZE")
     write_alerts(con, now)
+    con.execute("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)")
+    con.execute("INSERT INTO meta VALUES ('as_of', ?)", (now.strftime("%Y-%m-%d %H:%M:%S"),))
     # Ready-made, correctly calculated summaries, so the AI does not have to get the arithmetic right itself
     con.execute("""CREATE VIEW insurer_summary AS
         SELECT insurer, COUNT(*) AS total_claims,

@@ -28,3 +28,8 @@ Render redeploys by itself. Settings and keys stay the same:
 - Questions, table layouts, queries and result rows are sent to Groq. Use made-up data
   only, unless real data has been approved and protected.
 - The model can write a wrong query. Check important answers.
+
+## Prepared records (version 11)
+`hospital.db.gz` holds the simulated hospital. The server unpacks it in about a second, so there is no build wait and every
+visitor sees the same figures. To create a new set, run `python make_prepared_records.py` and upload the new `hospital.db.gz`.
+If the file is missing, the server builds the records itself (about 40 s on Render's free plan).

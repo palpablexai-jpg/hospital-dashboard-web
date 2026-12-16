@@ -1,6 +1,8 @@
 """Back end: serves the page, reads the hospital database and keeps the Groq key private."""
+import gzip
 import hmac
 import os
+import shutil
 import sqlite3
 import threading
 import time
@@ -15,11 +17,11 @@ import ask as ask_module
 import database
 import insights
 import modules as modules_module
-from ask import MODEL, ask, open_db
+from ask import MODEL, as_of as read_as_of, ask, open_db
 from insights import predictions
 from modules import MODULES
 
-VERSION = "10"
+VERSION = "11"
 DAILY_TOKENS = int(os.environ.get("DAILY_TOKENS", 200_000))  # check yours at console.groq.com
 ACTIONS_DB = Path(__file__).with_name("actions.db")
 BY_ID = {m["id"]: m for m in MODULES}
@@ -30,28 +32,49 @@ usage = {}
 page_cache = {}  # short-lived copies of page results; cleared when the server restarts
 
 
-build_state = {"running": False, "started": None, "seconds": None, "error": None}
+build_state = {"running": False, "started": None, "seconds": None, "error": None, "source": None}
 
 
 class Preparing(Exception):
     pass
 
 
-def is_fresh():
+PREBUILT = Path(__file__).with_name("hospital.db.gz")
+_as_of = {}
+
+
+def as_of():
+    """The 'today' of the simulated records (fixed, stored in the database)."""
     db = database.DB_PATH
-    return db.exists() and date.fromtimestamp(db.stat().st_mtime) == date.today()
+    key = db.stat().st_mtime if db.exists() else None
+    if key is None:
+        return datetime.now()
+    if _as_of.get("key") != key:
+        _as_of.update(key=key, value=read_as_of(db))
+    return _as_of["value"]
+
+
+def is_fresh():
+    return database.DB_PATH.exists()
 
 
 def build_now():
-    """Build the simulated records (one build at a time) and swap them in."""
+    """Unpack the prepared records (about a second), or build them if the file is missing. One at a time."""
     with lock:
         if is_fresh():
             return
-        build_state.update(running=True, started=time.time(), error=None)
-        app.logger.warning("Building hospital records...")
+        build_state.update(running=True, started=time.time(), error=None, source=None)
         try:
             temp = database.DB_PATH.with_suffix(".tmp")
-            database.build(temp)
+            if PREBUILT.exists():
+                app.logger.warning("Unpacking the prepared hospital records...")
+                with gzip.open(PREBUILT, "rb") as source, open(temp, "wb") as out:
+                    shutil.copyfileobj(source, out)
+                build_state["source"] = "prepared file"
+            else:
+                app.logger.warning("Building hospital records...")
+                database.build(temp)
+                build_state["source"] = "built on the server"
             os.replace(temp, database.DB_PATH)
             build_state["seconds"] = round(time.time() - build_state["started"], 1)
             app.logger.warning("Hospital records ready in %s s", build_state["seconds"])
@@ -109,7 +132,8 @@ def status():
     return jsonify(versions={"server": VERSION, "ask": ask_module.VERSION, "data": database.VERSION,
                              "modules": modules_module.VERSION, "insights": insights.VERSION},
                    ready=database.DB_PATH.exists(), building=build_state["running"], error=build_state["error"],
-                   build_seconds=build_state["seconds"],
+                   build_seconds=build_state["seconds"], source=build_state["source"],
+                   data_as_of=as_of().strftime("%d %b %Y") if database.DB_PATH.exists() else None,
                    running_for=round(time.time() - build_state["started"]) if build_state["running"] else None)
 
 
@@ -182,8 +206,8 @@ def diag():
     con = open_db(db)
     started = time.time()
     con.set_progress_handler(lambda: time.time() - started > 25, 20_000)
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    params = {"start": str(date.today() - timedelta(days=29)), "end": now, "now": now}
+    now = as_of().strftime("%Y-%m-%d %H:%M:%S")
+    params = {"start": str(as_of().date() - timedelta(days=29)), "end": now, "now": now}
     timings, label = [], "(none)"
     try:
         t = time.time()
@@ -210,8 +234,9 @@ def get_usage():
 
 def period():
     days = min(max(request.args.get("days", 30, int), 1), 365)
-    start = date.today() - timedelta(days=days - 1)
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    ready_database()
+    start = as_of().date() - timedelta(days=days - 1)
+    now = as_of().strftime("%Y-%m-%d %H:%M:%S")
     return days, {"start": str(start), "end": now, "now": now}, \
         {"start": str(start - timedelta(days=days)), "end": str(start), "now": now}
 
@@ -272,7 +297,7 @@ def drill(module_id, index):
 @app.get("/api/predict")
 def predict():
     con = records()
-    result = predictions(con, datetime.now())
+    result = predictions(con, as_of())
     con.close()
     return jsonify(result)
 

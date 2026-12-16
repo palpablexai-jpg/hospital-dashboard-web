@@ -2,7 +2,7 @@
 
 Choosing tables first keeps each request small enough for Groq's free tier.
 """
-VERSION = "10"
+VERSION = "11"
 
 import json
 import re
@@ -57,6 +57,18 @@ def open_db(db_path):
     con = sqlite3.connect(Path(db_path).resolve().as_uri() + "?immutable=1", uri=True, timeout=10)
     con.execute("PRAGMA query_only = ON")
     return con
+
+
+def as_of(db_path):
+    """The date the simulated records are 'as of'. Fixed inside the database, so figures never drift."""
+    try:
+        con = open_db(db_path)
+        try:
+            return datetime.strptime(con.execute("SELECT value FROM meta WHERE key = 'as_of'").fetchone()[0], "%Y-%m-%d %H:%M:%S")
+        finally:
+            con.close()
+    except Exception:
+        return datetime.now()
 
 
 def run_query(db_path, sql, max_rows=MAX_ROWS, seconds=5):
@@ -124,7 +136,7 @@ NO_ANSWER = "The hospital records here can't answer that question."
 
 def ask(client, db_path, question, usage=None):
     usage = {} if usage is None else usage
-    now = datetime.now().strftime("%Y-%m-%d %H:%M (%A)")
+    now = as_of(db_path).strftime("%Y-%m-%d %H:%M (%A)")
 
     catalog = "\n".join(f"{t}: {d}" for t, d in CATALOG.items())
     picked = _chat(client, f"Hospital database tables:\n{catalog}\nReply with ONLY the names of the tables needed to answer "

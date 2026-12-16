@@ -2,7 +2,7 @@
 
 Choosing tables first keeps each request small enough for Groq's free tier.
 """
-VERSION = "8"
+VERSION = "9"
 
 import json
 import re

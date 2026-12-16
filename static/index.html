@@ -127,7 +127,7 @@ dialog::backdrop{background:#0009}
 
 <script>
 const $=id=>document.getElementById(id);
-const PAGE_VERSION="8";
+const PAGE_VERSION="9";
 fetch("/status").then(r=>r.json()).then(d=>{
   const v=d.versions||{},all=[PAGE_VERSION,...Object.values(v)],same=all.every(x=>x===PAGE_VERSION);
   const text=same?`Version ${PAGE_VERSION} · all files match`:`⚠ Files from different versions: page ${PAGE_VERSION}, server ${v.server}, ask ${v.ask}, data ${v.data}, modules ${v.modules}, insights ${v.insights}. Upload the latest files.`;
@@ -288,15 +288,40 @@ function buildNav(){
     if(m.group!==group){group=m.group;nav.append(el("h3",group))}
     const a=el("a",m.name);a.href="#"+m.id;a.dataset.id=m.id;nav.append(a)}
 }
+let waitSince=0;
+function waitingCard(){
+  if(!waitSince)waitSince=Date.now();
+  const box=el("div",null,"card mut"),line=el("div","Contacting the server…"),note=el("div",null,"mut");
+  box.append(el("strong","Loading this page…"),line,note);
+  let n=0,busy=false;
+  const tick=async()=>{
+    if(!box.isConnected)return;
+    const s=Math.round((Date.now()-waitSince)/1000);
+    note.textContent=`Waiting ${s} s. You do not need to refresh: this page keeps trying.`;
+    if(n++%2===0&&!busy){busy=true;
+      try{const d=await(await fetch("/status",{cache:"no-store"})).json();
+        line.textContent=d.error?"The server could not prepare the records: "+d.error
+          :d.building?`The server is awake and building the simulated hospital records (${d.running_for??0} s so far). This takes about 40 to 60 seconds on the free plan.`
+          :!d.ready?"The server is awake and about to build the hospital records…"
+          :"The records are ready. Loading this page…"}
+      catch(e){line.textContent="The server is not answering yet. It may be waking up from sleep, which can take up to a minute."}
+      busy=false}
+    setTimeout(tick,1000)};
+  setTimeout(tick,50);
+  return box}
 async function render(){
   const m=modules.find(x=>x.id===location.hash.slice(1))||modules[0];if(!m)return;
   current=m.id;const mine=++ticket;
   $("title").textContent=m.name;
   document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.dataset.id===m.id));$("nav").classList.remove("open");
   $("chips").replaceChildren(...m.questions.map(text=>{const b=el("button",text);b.type="button";b.onclick=()=>{$("q").value=text;$("form").requestSubmit()};return b}));
-  $("page").replaceChildren(el("div","Loading...","card mut"));
-  try{await(m.id==="predict"?renderPredict(mine):m.id==="actions"?renderActions(mine):renderModule(m.id,mine))}
-  catch(e){if(mine===ticket)$("page").replaceChildren(el("div",e.message,"card bad"))}
+  $("page").replaceChildren(waitingCard());
+  try{await(m.id==="predict"?renderPredict(mine):m.id==="actions"?renderActions(mine):renderModule(m.id,mine));if(mine===ticket)waitSince=0}
+  catch(e){
+    if(mine!==ticket)return;
+    if(e.preparing){setTimeout(()=>{if(mine===ticket)render()},3000);return}  // records still building: keep the status card and retry
+    waitSince=0;const card=el("div",e.message,"card bad"),again=el("button","Try again");again.type="button";again.onclick=render;card.append(el("br"),again);
+    $("page").replaceChildren(card)}
 }
 async function start(){
   modules=[...await api("/api/modules"),...EXTRA];buildNav();showUsage(await api("/api/usage"));$("gate").style.display="none";$("answer").textContent="";$("pw").value="";$("gerr").textContent="";await render();
@@ -325,7 +350,9 @@ async function boot(){
     else throw e;
   }
 }
-$("login").onsubmit=e=>{e.preventDefault();password=$("pw").value;$("gerr").textContent="Checking...";boot().catch(err=>{$("gerr").textContent=err.message})};
+$("login").onsubmit=e=>{e.preventDefault();password=$("pw").value;const t0=Date.now();$("gerr").textContent="Checking...";
+  const iv=setInterval(()=>{$("gerr").textContent=`Connecting to the server… ${Math.round((Date.now()-t0)/1000)} s. If it was asleep this can take up to a minute.`},1000);
+  boot().catch(err=>{$("gerr").textContent=err.message}).finally(()=>clearInterval(iv))};
 boot().catch(()=>{});
 </script>
 </body>

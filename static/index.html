@@ -127,7 +127,7 @@ dialog::backdrop{background:#0009}
 
 <script>
 const $=id=>document.getElementById(id);
-const PAGE_VERSION="9";
+const PAGE_VERSION="10";
 fetch("/status").then(r=>r.json()).then(d=>{
   const v=d.versions||{},all=[PAGE_VERSION,...Object.values(v)],same=all.every(x=>x===PAGE_VERSION);
   const text=same?`Version ${PAGE_VERSION} · all files match`:`⚠ Files from different versions: page ${PAGE_VERSION}, server ${v.server}, ask ${v.ask}, data ${v.data}, modules ${v.modules}, insights ${v.insights}. Upload the latest files.`;

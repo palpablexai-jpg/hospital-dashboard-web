@@ -3,7 +3,7 @@
 A few problems are planted on purpose (rising Medical Ward stay, slower laboratory,
 medicine shortages, broken equipment) so the dashboard has something to find.
 """
-VERSION = "9"
+VERSION = "10"
 
 import random
 import sqlite3
@@ -393,6 +393,15 @@ def build(path=DB_PATH, now=None, seed=42):
         con.execute(f"CREATE INDEX ix{n} ON {table}({column})")
     con.execute("ANALYZE")
     write_alerts(con, now)
+    # Ready-made, correctly calculated summaries, so the AI does not have to get the arithmetic right itself
+    con.execute("""CREATE VIEW insurer_summary AS
+        SELECT insurer, COUNT(*) AS total_claims,
+               SUM(status = 'Rejected') AS rejected_claims,
+               SUM(status IN ('Paid','Approved','Rejected')) AS decided_claims,
+               ROUND(100.0 * SUM(status = 'Rejected') / SUM(status IN ('Paid','Approved','Rejected')), 1) AS rejection_rate_pct,
+               ROUND(SUM(claim_amount), 0) AS total_claimed,
+               ROUND(SUM(CASE WHEN status = 'Rejected' THEN claim_amount ELSE 0 END), 0) AS rejected_value
+        FROM claims GROUP BY insurer""")
     con.commit()
     con.close()
 

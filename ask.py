@@ -2,7 +2,7 @@
 
 Choosing tables first keeps each request small enough for Groq's free tier.
 """
-VERSION = "9"
+VERSION = "10"
 
 import json
 import re
@@ -29,6 +29,7 @@ CATALOG = {
     "work_orders": "biomedical repairs, preventive maintenance, downtime, cost", "facility_daily": "electricity, water, generator, oxygen, laundry, meals, waste",
     "facility_requests": "building maintenance requests", "ambulance_trips": "ambulance calls and response times",
     "bills": "charges, payer, payment status (revenue)", "claims": "insurance claims by insurer: approvals, rejections, rejection reasons, payment",
+    "insurer_summary": "ready-made per-insurer totals: claims, rejected claims, rejection rate %, value claimed and rejected (use this for insurer comparisons)",
     "expenses": "monthly spending and budget by category", "unbilled_services": "revenue leakage found",
     "feedback": "patient satisfaction scores", "complaints": "patient complaints",
     "data_feeds": "data synchronisation status", "alerts": "today's most urgent management problems, priorities, risks and what needs attention, with severity and recommended action",
@@ -43,6 +44,8 @@ Urgent problems / priorities / what needs attention: read the alerts table, orde
 Insurer names are in claims.insurer and the reason for a rejection is claims.rejection_reason.
 Equipment not working = equipment.status <> 'Functional' (that covers both 'Out of service' and 'Awaiting repair'); list them all, critical ones have critical=1.
 For 'which insurer rejects the most' give both the number of rejected claims and the rejection rate per insurer.
+SQLite divides whole numbers as whole numbers (1/4 = 0): for rates and percentages multiply by 100.0 before dividing.
+For insurer comparisons use insurer_summary; use claims for the reasons (rejection_reason).
 Do not add date filters unless the question asks for a period; use the exact category values listed in brackets."""
 
 ALLOWED = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}

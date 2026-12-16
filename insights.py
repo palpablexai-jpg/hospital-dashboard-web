@@ -1,5 +1,5 @@
 """Alerts, forecasts, risk lists and anomaly checks. Simple, explainable statistics only."""
-VERSION = "9"
+VERSION = "10"
 
 from collections import defaultdict
 from datetime import datetime, timedelta
